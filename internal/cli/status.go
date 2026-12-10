@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/enes-ea/dot/internal/config"
+	"github.com/enes-ea/dot/internal/installer"
 	"github.com/enes-ea/dot/internal/pkgmgr"
 
 	"github.com/spf13/cobra"
@@ -55,6 +56,22 @@ func newStatusCmd(a *App) *cobra.Command {
 			}
 			if len(missingAUR) > 0 {
 				fmt.Fprintf(a.Out, "  missing aur: %v\n", missingAUR)
+			}
+
+			if names := a.Config.InstallerNames(); len(names) > 0 {
+				fmt.Fprintln(a.Out, "installers")
+				im := &installer.Manager{Runner: a.Runner, Dir: a.Root}
+				for _, name := range names {
+					ok, err := im.Installed(ctx, name, a.Config.Installers[name])
+					switch {
+					case err != nil:
+						fmt.Fprintf(a.Out, "  %s: error: %v\n", name, err)
+					case ok:
+						fmt.Fprintf(a.Out, "  %s: ok\n", name)
+					default:
+						fmt.Fprintf(a.Out, "  %s: missing\n", name)
+					}
+				}
 			}
 
 			fmt.Fprintln(a.Out, "repositories")

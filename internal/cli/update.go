@@ -14,12 +14,13 @@ import (
 
 func newUpdateCmd(a *App) *cobra.Command {
 	var (
-		noSystem    bool
-		noAUR       bool
-		noPackages  bool
-		noRepos     bool
-		noBuild     bool
-		noBootstrap bool
+		noSystem     bool
+		noAUR        bool
+		noPackages   bool
+		noInstallers bool
+		noRepos      bool
+		noBuild      bool
+		noBootstrap  bool
 	)
 	cmd := &cobra.Command{
 		Use:   "update",
@@ -67,6 +68,12 @@ func newUpdateCmd(a *App) *cobra.Command {
 				if !noPackages {
 					a.Runner.Step("declared packages")
 					if err := a.step(&c, func() error { return a.installMissing(ctx, nil) }); err != nil {
+						return err
+					}
+				}
+				if !noInstallers {
+					a.Runner.Step("installers")
+					if err := a.step(&c, func() error { return a.runInstallers(ctx) }); err != nil {
 						return err
 					}
 				}
@@ -132,6 +139,7 @@ func newUpdateCmd(a *App) *cobra.Command {
 	f.BoolVar(&noSystem, "no-system", false, "skip the native system update")
 	f.BoolVar(&noAUR, "no-aur", false, "skip paru -Sua on Arch")
 	f.BoolVar(&noPackages, "no-packages", false, "skip reconciling declared packages")
+	f.BoolVar(&noInstallers, "no-installers", false, "skip third-party installers")
 	f.BoolVar(&noRepos, "no-repos", false, "skip repository sync")
 	f.BoolVar(&noBuild, "no-build", false, "skip builds")
 	f.BoolVar(&noBootstrap, "no-bootstrap", false, "skip vendor file bootstrap")

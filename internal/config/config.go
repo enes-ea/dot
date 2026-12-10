@@ -13,12 +13,20 @@ import (
 
 // Config is the root of dot.toml.
 type Config struct {
-	Packages PackagesConfig         `toml:"packages"`
-	Host     map[string]HostConfig  `toml:"host"`
-	Repos    map[string]RepoConfig  `toml:"repos"`
-	Build    map[string]BuildConfig `toml:"build"`
-	Update   UpdateConfig           `toml:"update"`
-	Settings SettingsConfig         `toml:"settings"`
+	Packages   PackagesConfig             `toml:"packages"`
+	Installers map[string]InstallerConfig `toml:"installers"`
+	Host       map[string]HostConfig      `toml:"host"`
+	Repos      map[string]RepoConfig      `toml:"repos"`
+	Build      map[string]BuildConfig     `toml:"build"`
+	Update     UpdateConfig               `toml:"update"`
+	Settings   SettingsConfig             `toml:"settings"`
+}
+
+// InstallerConfig runs an official third-party installer once, when its check
+// fails. Check must be side-effect free.
+type InstallerConfig struct {
+	Check string `toml:"check"`
+	Run   string `toml:"run"`
 }
 
 // PackagesConfig declares packages and named package groups. Generic entries
@@ -195,6 +203,16 @@ func (c *Config) RepoNames() []string {
 func (c *Config) BuildNames() []string {
 	names := make([]string, 0, len(c.Build))
 	for n := range c.Build {
+		names = append(names, n)
+	}
+	sort.Strings(names)
+	return names
+}
+
+// InstallerNames returns managed installer names in stable order.
+func (c *Config) InstallerNames() []string {
+	names := make([]string, 0, len(c.Installers))
+	for n := range c.Installers {
 		names = append(names, n)
 	}
 	sort.Strings(names)

@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"github.com/enes-ea/dot/internal/config"
+	"github.com/enes-ea/dot/internal/installer"
 	"github.com/enes-ea/dot/internal/pkgmgr"
 
 	"github.com/spf13/cobra"
@@ -40,7 +41,10 @@ func newInstallCmd(a *App) *cobra.Command {
 				return err
 			}
 			return a.withLock(func() error {
-				return a.installMissing(ctx, extra)
+				if err := a.installMissing(ctx, extra); err != nil {
+					return err
+				}
+				return a.runInstallers(ctx)
 			})
 		},
 	}
@@ -81,4 +85,34 @@ func (a *App) installMissing(ctx context.Context, extra []string) error {
 		return err
 	}
 	return pm.InstallAUR(ctx, missingAUR)
+}
+
+// runInstallers reconciles declarative third-party install commands.
+func (a *App) runInstallers(ctx context.Context) error {
+	if len(a.Config.Installers) == 0 {
+		return nil
+	}
+	im := &installer.Manager{Runner: a.Runner, Dir: a.Root}
+	var c collect
+	for _, name := range a.Config.InstallerNames() {
+		cfg := a.Config.Installers[name]
+		err := a.step(&c, func() error {
+			res, err := im.Reconcile(ctx, name, cfg, a.Force)
+			if err != nil {
+				return err
+			}
+			if res.Installed {
+				fmt.Fprintf(a.Out, "  installer %s: already installed\n", name)
+			} else if a.DryRun {
+				fmt.Fprintf(a.Out, "  installer %s: would run\n", name)
+			} else {
+				fmt.Fprintf(a.Out, "  installer %s: done\n", name)
+			}
+			return nil
+		})
+		if err != nil && !a.KeepGoing {
+			return err
+		}
+	}
+	return c.err()
 }

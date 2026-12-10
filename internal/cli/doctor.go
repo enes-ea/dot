@@ -83,6 +83,14 @@ func newDoctorCmd(a *App) *cobra.Command {
 						}
 					}
 				}
+				for _, name := range a.Config.InstallerNames() {
+					cfg := a.Config.Installers[name]
+					if cfg.Check == "" || cfg.Run == "" {
+						warn("installer %q needs both check and run", name)
+					} else {
+						ok("installer %q configured", name)
+					}
+				}
 			}
 
 			fmt.Fprintln(a.Out, "links")
