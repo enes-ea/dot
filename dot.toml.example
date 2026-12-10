@@ -1,46 +1,22 @@
-# Example dot.toml. Copy to the dotfiles root as dot.toml and adjust.
+# Minimal dot.toml example. Platform-specific examples live in examples/.
 
 [packages]
-official = [
-  "fish", "kitty", "neovim", "git", "curl", "unzip", "jq", "gawk",
-  "fd", "fzf", "zoxide", "bat", "eza", "git-delta", "btop", "yazi", "vivid",
-  "zathura", "mpv", "yt-dlp", "fuzzel", "mako", "swaybg", "swayidle",
-  "grim", "slurp", "wl-clipboard", "playerctl", "sqlite", "nodejs", "npm",
-  "go", "rustup", "uv", "gopass", "bind", "dnscrypt-proxy", "openconnect",
-  "qalculate-gtk", "qt6ct", "ttf-jetbrains-mono-nerd",
-]
-aur = [
-  "mango", "mangobar", "helium-browser", "surge", "spotify", "vpn-slice",
-]
+official = ["git", "curl"]
 
-[packages.groups]
-dev = ["go", "rustup", "nodejs", "npm", "uv"]
-desktop = ["grim", "slurp", "wl-clipboard", "mako", "swaybg", "swayidle"]
+[repos]
+# [repos.example]
+# url = "https://github.com/you/example"
+# dest = "~/Code/example"
+# branch = "main"
 
-[host.laptop]
-groups = ["dev", "desktop"]
-
-[repos.mango]
-url = "https://github.com/enes-ea/mango"
-dest = "~/Code/Fun/mango"
-branch = "main"
-
-[repos.mangobar]
-url = "https://github.com/enes-ea/mangobar"
-dest = "~/Code/Fun/mangobar"
-branch = "main"
-
-[build.mango]
-repo = "mango"
-cmd = "make"
-install = "sudo make install"
-
-[build.mangobar]
-repo = "mangobar"
-cmd = "make"
-install = "sudo make install"
+[build]
+# [build.example]
+# repo = "example"
+# cmd = "make"
+# install = "sudo make install"
 
 [update]
 system = true
 aur = true
+snap = true
 bootstrap = true

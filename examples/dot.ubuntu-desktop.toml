@@ -1,0 +1,32 @@
+# Ubuntu 24.04+ desktop example. Copy to the dotfiles root as dot.toml.
+
+[packages]
+official = ["git", "curl", "wget", "unzip", "ca-certificates"]
+
+[packages.ubuntu]
+official = [
+  "fish", "kitty", "neovim", "jq", "gawk", "fd-find", "fzf", "zoxide",
+  "bat", "btop", "git-delta", "ripgrep", "zathura", "mpv", "yt-dlp",
+  "wl-clipboard", "playerctl", "sqlite3", "python3", "python3-pip",
+  "golang-go", "nodejs", "npm", "build-essential", "pkg-config",
+  "fonts-jetbrains-mono",
+]
+snap = ["firefox"]
+
+[packages.ubuntu.groups]
+desktop = [
+  "ubuntu-desktop", "gnome-tweaks", "gnome-shell-extension-manager",
+]
+dev = [
+  "build-essential", "golang-go", "nodejs", "npm", "rustup",
+  "python3", "python3-pip", "python3-venv",
+]
+
+[host.desktop]
+groups = ["desktop", "dev"]
+
+[update]
+system = true
+aur = false
+snap = true
+bootstrap = true

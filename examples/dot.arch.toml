@@ -1,0 +1,47 @@
+# Arch Linux example. Copy to the dotfiles root as dot.toml and adjust.
+
+[packages]
+official = [
+  "fish", "kitty", "neovim", "git", "curl", "unzip", "jq", "gawk",
+  "fd", "fzf", "zoxide", "bat", "eza", "git-delta", "btop", "yazi", "vivid",
+  "zathura", "mpv", "yt-dlp", "fuzzel", "mako", "swaybg", "swayidle",
+  "grim", "slurp", "wl-clipboard", "playerctl", "sqlite", "nodejs", "npm",
+  "go", "rustup", "uv", "gopass", "bind", "dnscrypt-proxy", "openconnect",
+  "qalculate-gtk", "qt6ct", "ttf-jetbrains-mono-nerd",
+]
+aur = ["mango", "mangobar", "helium-browser", "surge", "spotify", "vpn-slice"]
+
+[packages.arch.groups]
+desktop = [
+  "mango", "mangobar", "fuzzel", "mako", "swaybg", "swayidle",
+  "grim", "slurp", "wl-clipboard",
+]
+dev = ["go", "rustup", "nodejs", "npm", "uv"]
+
+[host.laptop]
+groups = ["desktop", "dev"]
+
+[repos.mango]
+url = "https://github.com/enes-ea/mango"
+dest = "~/Code/Fun/mango"
+branch = "main"
+
+[repos.mangobar]
+url = "https://github.com/enes-ea/mangobar"
+dest = "~/Code/Fun/mangobar"
+branch = "main"
+
+[build.mango]
+repo = "mango"
+cmd = "make"
+install = "sudo make install"
+
+[build.mangobar]
+repo = "mangobar"
+cmd = "make"
+install = "sudo make install"
+
+[update]
+system = true
+aur = true
+bootstrap = true

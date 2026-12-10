@@ -1,0 +1,30 @@
+# Ubuntu 24.04+ server example. Copy to the dotfiles root as dot.toml.
+
+[packages]
+official = ["git", "curl", "wget", "unzip", "ca-certificates"]
+
+[packages.ubuntu]
+official = [
+  "fish", "neovim", "jq", "gawk", "fd-find", "fzf", "zoxide", "bat",
+  "btop", "ripgrep", "tmux", "htop", "ssh", "rsync", "sqlite3",
+  "python3", "python3-pip", "python3-venv", "golang-go", "nodejs", "npm",
+  "build-essential", "pkg-config",
+]
+
+[packages.ubuntu.groups]
+server = [
+  "openssh-server", "ufw", "fail2ban", "unattended-upgrades", "chrony",
+]
+dev = [
+  "build-essential", "golang-go", "nodejs", "npm", "rustup",
+  "python3", "python3-pip", "python3-venv",
+]
+
+[host.server]
+groups = ["server", "dev"]
+
+[update]
+system = true
+aur = false
+snap = false
+bootstrap = true

@@ -90,6 +90,34 @@ typo = ["oops"]
 	}
 }
 
+func TestExamplesParse(t *testing.T) {
+	tests := []struct {
+		file    string
+		distro  string
+		edition string
+	}{
+		{"dot.arch.toml", "arch", "desktop"},
+		{"dot.ubuntu-desktop.toml", "ubuntu", "desktop"},
+		{"dot.ubuntu-server.toml", "ubuntu", "server"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.file, func(t *testing.T) {
+			path := filepath.Join("..", "..", "examples", tt.file)
+			cfg, err := Load(path)
+			if err != nil {
+				t.Fatalf("Load: %v", err)
+			}
+			official, _, _, err := cfg.ResolvePackagesFor("example", tt.distro, tt.edition)
+			if err != nil {
+				t.Fatalf("Resolve: %v", err)
+			}
+			if len(official) == 0 {
+				t.Fatal("no official packages resolved")
+			}
+		})
+	}
+}
+
 func TestRepoNamesSorted(t *testing.T) {
 	path := writeConfig(t, `
 [repos.z]
