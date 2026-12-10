@@ -1,0 +1,5 @@
+/bin/
+/dist/
+/.dot/
+*.test
+coverage.out
