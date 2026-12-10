@@ -61,6 +61,26 @@ func Missing(installed map[string]struct{}, declared []string) []string {
 	return out
 }
 
+// InstalledSnap returns the set of installed snap packages.
+func (m *Manager) InstalledSnap(ctx context.Context) (map[string]struct{}, error) {
+	if _, err := exec.LookPath("snap"); err != nil {
+		return nil, fmt.Errorf("snap is not installed")
+	}
+	out, err := m.Runner.Output(ctx, "", "snap", "list")
+	if err != nil {
+		return nil, fmt.Errorf("query snap packages: %w", err)
+	}
+	set := map[string]struct{}{}
+	for _, line := range splitLines(out) {
+		fields := strings.Fields(line)
+		if len(fields) == 0 || fields[0] == "Name" {
+			continue
+		}
+		set[fields[0]] = struct{}{}
+	}
+	return set, nil
+}
+
 // Install installs native packages.
 func (m *Manager) Install(ctx context.Context, packages []string) error {
 	if len(packages) == 0 {

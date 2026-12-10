@@ -8,6 +8,7 @@ import (
 
 	"github.com/enes-ea/dot/internal/config"
 	"github.com/enes-ea/dot/internal/link"
+	"github.com/enes-ea/dot/internal/system"
 
 	"github.com/spf13/cobra"
 )
@@ -26,16 +27,37 @@ func newDoctorCmd(a *App) *cobra.Command {
 			}
 
 			fmt.Fprintln(a.Out, "environment")
-			for _, bin := range []string{"pacman", "git"} {
+			if err := a.resolvePlatform(); err != nil {
+				warn("%v", err)
+			} else {
+				fmt.Fprintf(a.Out, "  distro: %s", a.Distro)
+				if a.Edition != "" {
+					fmt.Fprintf(a.Out, " (%s)", a.Edition)
+				}
+				fmt.Fprintln(a.Out)
+			}
+
+			native := "pacman"
+			if a.Distro == system.Ubuntu {
+				native = "apt-get"
+			}
+			for _, bin := range []string{native, "git"} {
 				if _, err := exec.LookPath(bin); err != nil {
 					warn("%s not found in PATH", bin)
 				} else {
 					ok("%s found", bin)
 				}
 			}
+			if a.Distro == system.Ubuntu {
+				if _, err := exec.LookPath("dpkg-query"); err != nil {
+					warn("dpkg-query not found in PATH")
+				} else {
+					ok("dpkg-query found")
+				}
+			}
 			if os.Geteuid() != 0 {
 				if _, err := exec.LookPath("sudo"); err != nil {
-					warn("sudo not found (needed for pacman)")
+					warn("sudo not found (needed for package operations)")
 				}
 			}
 			if _, err := os.Stat(a.Root); err != nil {
@@ -48,16 +70,23 @@ func newDoctorCmd(a *App) *cobra.Command {
 			if err := a.loadConfig(); err != nil {
 				warn("%v", err)
 			} else {
-				official, aur, err := a.Config.ResolvePackages(config.SelectHost())
+				official, aur, snap, err := a.Config.ResolvePackagesFor(config.SelectHost(), string(a.Distro), a.Edition)
 				if err != nil {
 					warn("%v", err)
 				} else {
-					ok("%d official, %d aur package(s) for host %q", len(official), len(aur), config.SelectHost())
+					ok("%d native, %d aur, %d snap package(s) for host %q", len(official), len(aur), len(snap), config.SelectHost())
 					if len(aur) > 0 {
 						if _, err := exec.LookPath("paru"); err != nil {
 							warn("paru not found but AUR packages are declared")
 						} else {
 							ok("paru found for AUR packages")
+						}
+					}
+					if len(snap) > 0 {
+						if _, err := exec.LookPath("snap"); err != nil {
+							warn("snap not found but snap packages are declared")
+						} else {
+							ok("snap found for snap packages")
 						}
 					}
 				}

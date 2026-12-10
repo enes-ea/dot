@@ -18,6 +18,7 @@ import (
 	"github.com/enes-ea/dot/internal/lock"
 	"github.com/enes-ea/dot/internal/runner"
 	"github.com/enes-ea/dot/internal/state"
+	"github.com/enes-ea/dot/internal/system"
 	"github.com/enes-ea/dot/internal/version"
 
 	"github.com/spf13/cobra"
@@ -39,6 +40,11 @@ type App struct {
 	Verbose   bool
 	KeepGoing bool
 	Backup    bool
+
+	DistroFlag  string
+	EditionFlag string
+	Distro      system.Distro
+	Edition     string
 
 	Out      io.Writer
 	Runner   *runner.Runner
@@ -89,6 +95,8 @@ func newRoot(a *App) *cobra.Command {
 	pf.BoolVarP(&a.Verbose, "verbose", "v", false, "print every command")
 	pf.BoolVar(&a.KeepGoing, "keep-going", false, "continue after a failure and report at the end")
 	pf.BoolVar(&a.Backup, "backup", false, "move existing link targets into .backups/")
+	pf.StringVar(&a.DistroFlag, "distro", "", "override distro detection (arch, ubuntu)")
+	pf.StringVar(&a.EditionFlag, "edition", "", "override edition detection (desktop, server)")
 
 	root.AddCommand(
 		newLinkCmd(a),
@@ -242,6 +250,36 @@ func (a *App) runLink(ctx context.Context) error {
 func hostname() string {
 	h, _ := os.Hostname()
 	return h
+}
+
+// resolvePlatform detects (or validates) the distro and edition. The result is
+// cached on App so every command sees the same values.
+func (a *App) resolvePlatform() error {
+	if a.Distro != "" {
+		return nil
+	}
+	if a.DistroFlag != "" {
+		d, err := system.ParseDistro(a.DistroFlag)
+		if err != nil {
+			return err
+		}
+		a.Distro = d
+	} else {
+		d, err := system.DetectDistro()
+		if err != nil {
+			return fmt.Errorf("detect distro: %w (use --distro arch|ubuntu)", err)
+		}
+		a.Distro = d
+	}
+	edition, err := system.ParseEdition(a.EditionFlag)
+	if err != nil {
+		return err
+	}
+	if edition == "" {
+		edition = system.DetectEdition()
+	}
+	a.Edition = edition
+	return nil
 }
 
 // collect accumulates errors for --keep-going.

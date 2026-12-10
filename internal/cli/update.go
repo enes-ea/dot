@@ -7,6 +7,7 @@ import (
 
 	"github.com/enes-ea/dot/internal/build"
 	"github.com/enes-ea/dot/internal/repo"
+	"github.com/enes-ea/dot/internal/system"
 
 	"github.com/spf13/cobra"
 )
@@ -15,6 +16,7 @@ func newUpdateCmd(a *App) *cobra.Command {
 	var (
 		noSystem    bool
 		noAUR       bool
+		noSnap      bool
 		noPackages  bool
 		noRepos     bool
 		noBuild     bool
@@ -31,10 +33,23 @@ func newUpdateCmd(a *App) *cobra.Command {
 			if err := a.loadState(); err != nil {
 				return err
 			}
+			if err := a.resolvePlatform(); err != nil {
+				return err
+			}
 			ctx := cmd.Context()
-			pm := newPacman(a)
+			pm := newPkgManager(a)
 			rm := &repo.Manager{Runner: a.Runner, Force: a.Force, FFOnly: true}
 			bm := &build.Manager{Runner: a.Runner, State: a.State, StatePath: a.StatePath, Force: a.Force}
+
+			_, _, declaredSnap, err := a.Config.ResolvePackagesFor(hostForConfig(), string(a.Distro), a.Edition)
+			if err != nil {
+				return err
+			}
+			fmt.Fprintf(a.Out, "platform: %s", a.Distro)
+			if a.Edition != "" {
+				fmt.Fprintf(a.Out, " (%s)", a.Edition)
+			}
+			fmt.Fprintln(a.Out)
 
 			var c collect
 			return a.withLock(func() error {
@@ -44,9 +59,15 @@ func newUpdateCmd(a *App) *cobra.Command {
 						return err
 					}
 				}
-				if a.Config.Update.AUREnabled() && !noAUR {
+				if a.Distro == system.Arch && a.Config.Update.AUREnabled() && !noAUR {
 					a.Runner.Step("aur packages")
 					if err := a.step(&c, func() error { return pm.UpdateAUR(ctx) }); err != nil {
+						return err
+					}
+				}
+				if len(declaredSnap) > 0 && a.Config.Update.SnapEnabled() && !noSnap {
+					a.Runner.Step("snap packages")
+					if err := a.step(&c, func() error { return pm.UpdateSnap(ctx) }); err != nil {
 						return err
 					}
 				}
@@ -115,8 +136,9 @@ func newUpdateCmd(a *App) *cobra.Command {
 		},
 	}
 	f := cmd.Flags()
-	f.BoolVar(&noSystem, "no-system", false, "skip pacman -Syu")
-	f.BoolVar(&noAUR, "no-aur", false, "skip paru -Sua")
+	f.BoolVar(&noSystem, "no-system", false, "skip the native system update")
+	f.BoolVar(&noAUR, "no-aur", false, "skip paru -Sua on Arch")
+	f.BoolVar(&noSnap, "no-snap", false, "skip snap refresh on Ubuntu")
 	f.BoolVar(&noPackages, "no-packages", false, "skip reconciling declared packages")
 	f.BoolVar(&noRepos, "no-repos", false, "skip repository sync")
 	f.BoolVar(&noBuild, "no-build", false, "skip builds")

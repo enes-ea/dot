@@ -88,3 +88,20 @@ func TestAURRejectedOnUbuntu(t *testing.T) {
 		t.Fatal("expected AUR error on Ubuntu")
 	}
 }
+
+func TestInstalledSnapParsesList(t *testing.T) {
+	fakeBin(t, map[string]string{
+		"snap": "#!/bin/sh\nprintf 'Name Version Rev Tracking Publisher Notes\\ncore 16-2 1 latest/stable canonical -\\nfirefox 120 2 latest/stable mozilla -\\n'\n",
+	})
+	m := New(system.Ubuntu, &runner.Runner{Out: io.Discard}, false)
+	installed, err := m.InstalledSnap(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(installed) != 2 {
+		t.Fatalf("installed = %v", installed)
+	}
+	if _, ok := installed["Name"]; ok {
+		t.Fatal("header parsed as a package")
+	}
+}

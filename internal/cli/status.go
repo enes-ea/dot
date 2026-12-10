@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/enes-ea/dot/internal/config"
-	"github.com/enes-ea/dot/internal/pacman"
+	"github.com/enes-ea/dot/internal/pkgmgr"
 
 	"github.com/spf13/cobra"
 )
@@ -24,28 +24,52 @@ func newStatusCmd(a *App) *cobra.Command {
 			if err := a.loadState(); err != nil {
 				return err
 			}
+			if err := a.resolvePlatform(); err != nil {
+				return err
+			}
 			ctx := cmd.Context()
-			official, aur, err := a.Config.ResolvePackages(config.SelectHost())
+			official, aur, snap, err := a.Config.ResolvePackagesFor(hostForConfig(), string(a.Distro), a.Edition)
 			if err != nil {
 				return err
 			}
-			pm := newPacman(a)
+			pm := newPkgManager(a)
 			installed, err := pm.Installed(ctx)
 			if err != nil {
 				return err
 			}
-			missingOfficial := pacman.Missing(installed, official)
-			missingAUR := pacman.Missing(installed, aur)
+			missingOfficial := pkgmgr.Missing(installed, official)
+			missingAUR := pkgmgr.Missing(installed, aur)
+			var missingSnap []string
+			snapErr := error(nil)
+			if len(snap) > 0 {
+				snapInstalled, err := pm.InstalledSnap(ctx)
+				if err != nil {
+					snapErr = err
+				} else {
+					missingSnap = pkgmgr.Missing(snapInstalled, snap)
+				}
+			}
+
+			fmt.Fprintf(a.Out, "platform: %s", a.Distro)
+			if a.Edition != "" {
+				fmt.Fprintf(a.Out, " (%s)", a.Edition)
+			}
+			fmt.Fprintln(a.Out)
 
 			fmt.Fprintln(a.Out, "packages")
-			if len(missingOfficial) == 0 && len(missingAUR) == 0 {
-				fmt.Fprintf(a.Out, "  ok (%d installed)\n", len(official)+len(aur))
+			if len(missingOfficial) == 0 && len(missingAUR) == 0 && len(missingSnap) == 0 && snapErr == nil {
+				fmt.Fprintf(a.Out, "  ok (%d installed)\n", len(official)+len(aur)+len(snap))
 			}
 			if len(missingOfficial) > 0 {
-				fmt.Fprintf(a.Out, "  missing official: %v\n", missingOfficial)
+				fmt.Fprintf(a.Out, "  missing %s: %v\n", pm.NativeName(), missingOfficial)
 			}
 			if len(missingAUR) > 0 {
 				fmt.Fprintf(a.Out, "  missing aur: %v\n", missingAUR)
+			}
+			if snapErr != nil {
+				fmt.Fprintf(a.Out, "  snap unavailable: %v (declared: %v)\n", snapErr, snap)
+			} else if len(missingSnap) > 0 {
+				fmt.Fprintf(a.Out, "  missing snap: %v\n", missingSnap)
 			}
 
 			fmt.Fprintln(a.Out, "repositories")
