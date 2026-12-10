@@ -1,28 +1,49 @@
 # Ubuntu 24.04+ desktop example. Copy to the dotfiles root as dot.toml.
+#
+# Groups:
+#   deps    build/runtime dependencies
+#   tools   everyday CLI and desktop tools
+#   dev     language toolchains
+#   desktop desktop packages (also selected automatically by edition)
+#   server  server services
+#
+# Install only one scope:
+#   dot install --only deps
+#   dot install --only tools
+#   dot install --only dev
 
 [packages]
-official = ["git", "curl", "wget", "unzip", "ca-certificates"]
-
-[packages.ubuntu]
-official = [
-  "fish", "kitty", "neovim", "jq", "gawk", "fd-find", "fzf", "zoxide",
-  "bat", "btop", "git-delta", "ripgrep", "zathura", "mpv", "yt-dlp",
-  "wl-clipboard", "playerctl", "sqlite3", "python3", "python3-pip",
-  "golang-go", "nodejs", "npm", "build-essential", "pkg-config",
-  "fonts-jetbrains-mono",
-]
+official = ["git", "curl", "ca-certificates"]
 
 [packages.ubuntu.groups]
-desktop = [
-  "ubuntu-desktop", "gnome-tweaks", "gnome-shell-extension-manager",
+deps = [
+  "build-essential", "pkg-config", "unzip", "jq", "gawk",
+  "software-properties-common",
+]
+tools = [
+  "fish", "neovim", "fd-find", "fzf", "zoxide", "bat", "btop",
+  "ripgrep", "git-delta", "tmux", "htop", "zathura", "mpv", "yt-dlp",
+  "wl-clipboard", "playerctl", "sqlite3", "gopass", "openconnect",
+  "qalculate-gtk", "qt6ct", "fonts-jetbrains-mono",
 ]
 dev = [
-  "build-essential", "golang-go", "nodejs", "npm", "rustup",
+  "golang-go", "rustup", "nodejs", "npm",
   "python3", "python3-pip", "python3-venv",
+]
+desktop = [
+  "kitty", "ubuntu-desktop", "gnome-tweaks",
+  "gnome-shell-extension-manager",
+]
+server = [
+  "openssh-server", "ufw", "fail2ban", "unattended-upgrades", "chrony",
 ]
 
 [host.desktop]
-groups = ["desktop", "dev"]
+groups = ["deps", "tools", "dev"]
+
+[installers.tailscale]
+check = "command -v tailscale"
+run = "curl -fsSL https://tailscale.com/install.sh | sh"
 
 [update]
 system = true

@@ -1,7 +1,23 @@
-# Minimal dot.toml example. Platform-specific examples live in examples/.
+# Minimal dot.toml example.
+#
+# Platform-specific examples with deps/tools/dev groups live in examples/.
+# Package groups let you install a subset:
+#   dot install --only deps
+#   dot install --only tools
+#   dot install --only dev
 
 [packages]
 official = ["git", "curl"]
+
+[packages.groups]
+deps = []
+tools = []
+dev = []
+
+[installers]
+# [installers.tailscale]
+# check = "command -v tailscale"
+# run = "curl -fsSL https://tailscale.com/install.sh | sh"
 
 [repos]
 # [repos.example]

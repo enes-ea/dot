@@ -118,6 +118,57 @@ func TestExamplesParse(t *testing.T) {
 	}
 }
 
+func TestGroupsSplitOfficialAndAUR(t *testing.T) {
+	path := writeConfig(t, `
+[packages]
+official = ["git"]
+
+[packages.groups]
+tools = ["bat", "fzf"]
+
+[packages.aur_groups]
+desktop = ["mango"]
+
+[packages.arch.aur_groups]
+desktop = ["mangobar"]
+
+[packages.arch.groups]
+desktop = ["fuzzel"]
+
+[host.laptop]
+groups = ["desktop", "tools"]
+`)
+	cfg, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	official, aur, err := cfg.ResolvePackagesFor("laptop", "arch", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range []string{"git", "bat", "fzf", "fuzzel"} {
+		if !contains(official, p) {
+			t.Fatalf("official missing %s: %v", p, official)
+		}
+	}
+	for _, p := range []string{"mango", "mangobar"} {
+		if !contains(aur, p) {
+			t.Fatalf("aur missing %s: %v", p, aur)
+		}
+	}
+	if contains(official, "mango") {
+		t.Fatalf("AUR package leaked into official: %v", official)
+	}
+
+	onlyOfficial, onlyAUR, err := cfg.ExpandGroups([]string{"tools"}, "arch")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(onlyOfficial) != 2 || len(onlyAUR) != 0 {
+		t.Fatalf("only tools = %v / %v", onlyOfficial, onlyAUR)
+	}
+}
+
 func TestRepoNamesSorted(t *testing.T) {
 	path := writeConfig(t, `
 [repos.z]

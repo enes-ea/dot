@@ -67,7 +67,7 @@ func newUpdateCmd(a *App) *cobra.Command {
 				}
 				if !noPackages {
 					a.Runner.Step("declared packages")
-					if err := a.step(&c, func() error { return a.installMissing(ctx, nil) }); err != nil {
+					if err := a.step(&c, func() error { return a.installMissing(ctx, nil, nil) }); err != nil {
 						return err
 					}
 				}

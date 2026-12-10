@@ -1,27 +1,43 @@
 # Ubuntu 24.04+ server example. Copy to the dotfiles root as dot.toml.
+#
+# Groups:
+#   deps    build/runtime dependencies
+#   tools   everyday CLI tools
+#   dev     language toolchains
+#   desktop desktop packages (also selected automatically by edition)
+#   server  server services
+#
+# Install only one scope:
+#   dot install --only deps
+#   dot install --only tools
+#   dot install --only dev
 
 [packages]
-official = ["git", "curl", "wget", "unzip", "ca-certificates"]
-
-[packages.ubuntu]
-official = [
-  "fish", "neovim", "jq", "gawk", "fd-find", "fzf", "zoxide", "bat",
-  "btop", "ripgrep", "tmux", "htop", "ssh", "rsync", "sqlite3",
-  "python3", "python3-pip", "python3-venv", "golang-go", "nodejs", "npm",
-  "build-essential", "pkg-config",
-]
+official = ["git", "curl", "ca-certificates"]
 
 [packages.ubuntu.groups]
+deps = [
+  "build-essential", "pkg-config", "unzip", "jq", "gawk",
+]
+tools = [
+  "fish", "neovim", "fd-find", "fzf", "zoxide", "bat", "btop",
+  "ripgrep", "tmux", "htop", "rsync", "sqlite3", "gopass", "openconnect",
+]
+dev = [
+  "golang-go", "rustup", "nodejs", "npm",
+  "python3", "python3-pip", "python3-venv",
+]
+desktop = []
 server = [
   "openssh-server", "ufw", "fail2ban", "unattended-upgrades", "chrony",
 ]
-dev = [
-  "build-essential", "golang-go", "nodejs", "npm", "rustup",
-  "python3", "python3-pip", "python3-venv",
-]
 
 [host.server]
-groups = ["server", "dev"]
+groups = ["deps", "tools", "dev"]
+
+[installers.tailscale]
+check = "command -v tailscale"
+run = "curl -fsSL https://tailscale.com/install.sh | sh"
 
 [update]
 system = true

@@ -24,6 +24,7 @@ func newLinkCmd(a *App) *cobra.Command {
 
 func newInstallCmd(a *App) *cobra.Command {
 	var groups []string
+	var only []string
 	cmd := &cobra.Command{
 		Use:   "install",
 		Short: "Install missing packages declared in dot.toml",
@@ -35,20 +36,36 @@ func newInstallCmd(a *App) *cobra.Command {
 			if err := a.resolvePlatform(); err != nil {
 				return err
 			}
+			if len(only) > 0 && len(groups) > 0 {
+				return fmt.Errorf("--only and --group are mutually exclusive")
+			}
 			ctx := cmd.Context()
-			extra, err := a.Config.ExpandGroups(groups, string(a.Distro))
+			if len(only) > 0 {
+				official, aur, err := a.Config.ExpandGroups(only, string(a.Distro))
+				if err != nil {
+					return err
+				}
+				return a.withLock(func() error {
+					if err := a.installPackages(ctx, official, aur); err != nil {
+						return err
+					}
+					return a.runInstallers(ctx)
+				})
+			}
+			extraOfficial, extraAUR, err := a.Config.ExpandGroups(groups, string(a.Distro))
 			if err != nil {
 				return err
 			}
 			return a.withLock(func() error {
-				if err := a.installMissing(ctx, extra); err != nil {
+				if err := a.installMissing(ctx, extraOfficial, extraAUR); err != nil {
 					return err
 				}
 				return a.runInstallers(ctx)
 			})
 		},
 	}
-	cmd.Flags().StringSliceVar(&groups, "group", nil, "install additional package group(s)")
+	cmd.Flags().StringSliceVar(&groups, "group", nil, "add package group(s) to the normal install set")
+	cmd.Flags().StringSliceVar(&only, "only", nil, "install only these package group(s)")
 	return cmd
 }
 
@@ -58,12 +75,17 @@ func newPkgManager(a *App) *pkgmgr.Manager {
 
 func hostForConfig() string { return config.SelectHost() }
 
-func (a *App) installMissing(ctx context.Context, extra []string) error {
+func (a *App) installMissing(ctx context.Context, extraOfficial, extraAUR []string) error {
 	official, aur, err := a.Config.ResolvePackagesFor(hostForConfig(), string(a.Distro), a.Edition)
 	if err != nil {
 		return err
 	}
-	official = append(official, extra...)
+	official = append(official, extraOfficial...)
+	aur = append(aur, extraAUR...)
+	return a.installPackages(ctx, official, aur)
+}
+
+func (a *App) installPackages(ctx context.Context, official, aur []string) error {
 	pm := newPkgManager(a)
 	installed, err := pm.Installed(ctx)
 	if err != nil {
