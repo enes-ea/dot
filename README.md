@@ -1,5 +1,7 @@
 # dot
 
+[![CI](https://github.com/enes-ea/dot/actions/workflows/ci.yml/badge.svg)](https://github.com/enes-ea/dot/actions/workflows/ci.yml)
+
 A small bootstrapping and maintenance tool for Linux dotfiles.
 
 It keeps a machine converged to a declarative manifest: symlinked configs,
@@ -91,6 +93,16 @@ Or directly:
 
 ```bash
 go build -trimpath -o bin/dot ./cmd/dot
+```
+
+Prebuilt release binaries are published for `linux/amd64` and `linux/arm64`:
+
+```bash
+curl -fLO https://github.com/enes-ea/dot/releases/latest/download/dot_linux_amd64
+curl -fLO https://github.com/enes-ea/dot/releases/latest/download/SHA256SUMS
+sha256sum --check --ignore-missing SHA256SUMS
+sudo install -Dm755 dot_linux_amd64 /usr/local/bin/dot
+dot version
 ```
 
 ## Manifest

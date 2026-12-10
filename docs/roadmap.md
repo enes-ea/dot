@@ -24,8 +24,10 @@ Done:
 Release and integration:
 
 - [ ] Push `main` and tag `v0.1.0`
-- [ ] GitHub Actions: test, vet, build
-- [ ] Release binaries for `linux/amd64` and `linux/arm64`
+- [x] GitHub Actions workflow: test, vet, build
+- [x] Tagged release workflow for `linux/amd64` and `linux/arm64`
+- [ ] Confirm CI passes on GitHub
+- [ ] Publish the first release
 - [ ] Add a real `dot.toml` to `.files`
 - [ ] Replace `bin/dot` with the installed binary or a shim
 - [ ] Verify `dot doctor`, `dot status`, and `dot install --dry-run` on a real Arch install
