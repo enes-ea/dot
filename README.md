@@ -3,7 +3,8 @@
 A small bootstrapping and maintenance tool for Linux dotfiles.
 
 It keeps a machine converged to a declarative manifest: symlinked configs,
-installed packages, managed Git repositories, builds, and vendor files.
+installed packages, managed Git repositories, builds, installers, and vendor
+files.
 
 Supported platforms:
 
@@ -11,6 +12,8 @@ Supported platforms:
 |----------|-----------------|-------|----------|
 | Arch Linux | `pacman` | `paru` (AUR) | any |
 | Ubuntu 24.04+ | `apt` | installers | `desktop`, `server` |
+
+Snap and Flatpak are intentionally not supported.
 
 This is a rewrite of the Bash `bin/dot` / `bin/dot-bootstrap` scripts in the
 [enes-ea/.files](https://github.com/enes-ea/.files) repository.
@@ -20,14 +23,27 @@ This is a rewrite of the Bash `bin/dot` / `bin/dot-bootstrap` scripts in the
 ```text
 dot                     Link configs (same as `dot link`)
 dot link                Link links.json entries and host profiles
-dot install             Install missing native and AUR packages
+dot install             Install missing native, AUR, and installer packages
 dot repos               Clone missing repos and fast-forward managed ones
 dot build [name...]     Build/install repos whose commit or build changed
-dot update              System update, packages, repos, builds, vendor files
-dot status              Show platform, missing packages, and stale builds
+dot update              System update, packages, installers, repos, builds
+dot status              Show platform, packages, installers, and stale builds
 dot doctor              Check dependencies, config, and deployed links
 dot version             Print version information
 ```
+
+Package groups can be installed selectively:
+
+```bash
+dot install --only deps
+dot install --only tools
+dot install --only dev
+dot install --only tools dev
+dot install --group desktop      # add a group to the normal install set
+```
+
+See [docs/packages.md](docs/packages.md) for the group model and installer
+rules.
 
 Global flags:
 
@@ -40,12 +56,12 @@ Global flags:
 | `--edition` | Override detection (`desktop`, `server`) |
 | `--dry-run` | Print the plan without changing anything |
 | `--yes` / `-y` | Non-interactive package manager mode |
-| `--force` / `-f` | Rebuild even when cached; sync dirty repos |
+| `--force` / `-f` | Rebuild even when cached; rerun installers; sync dirty repos |
 | `--keep-going` | Continue after failures and report at the end |
 | `--backup` | Move existing link targets into `.backups/` |
 | `--verbose` / `-v` | Print every executed command |
 
-Update flags: `--no-system`, `--no-aur`, `--no-packages`,
+Update flags: `--no-system`, `--no-aur`, `--no-packages`, `--no-installers`,
 `--no-repos`, `--no-build`, `--no-bootstrap`.
 
 ## Platform detection
@@ -62,7 +78,7 @@ dot update --distro arch
 ```
 
 On Ubuntu, AUR packages are ignored automatically so a shared manifest stays
-valid. Third-party software is handled by installers instead of snap.
+valid.
 
 ## Install
 
@@ -87,7 +103,7 @@ Copy one of the platform examples to the dotfiles root as `dot.toml`:
 
 Package resolution order:
 
-1. Generic `[packages]` entries.
+1. Base `[packages]` entries.
 2. The selected distro overlay (`[packages.arch]` or `[packages.ubuntu]`).
 3. A group named after the edition (`desktop` or `server`) when present.
 4. The host overlay (`[host.<name>]`, selected by `DOT_PROFILE` or hostname).
@@ -95,22 +111,30 @@ Package resolution order:
 ```toml
 [packages]
 official = ["git", "curl"]
-aur = ["paru"]                 # Arch only
+aur = ["paru"]                     # Arch only
 
-[packages.arch]
-official = ["pacman"]
 [packages.arch.groups]
-desktop = ["mango", "fuzzel"]
+deps = ["base-devel", "pkgconf", "jq"]
+tools = ["fish", "neovim", "fzf", "bat"]
+dev = ["go", "rustup", "nodejs", "npm"]
+desktop = ["fuzzel", "mako"]
 
-[packages.ubuntu]
-official = ["apt"]
+[packages.arch.aur_groups]
+desktop = ["mango", "mangobar"]
+
 [packages.ubuntu.groups]
-desktop = ["ubuntu-desktop"]
-server = ["openssh-server"]
+deps = ["build-essential", "pkg-config", "jq"]
+tools = ["fish", "neovim", "fzf", "bat"]
+dev = ["golang-go", "nodejs", "npm"]
+desktop = ["kitty", "ubuntu-desktop"]
 
 [host.laptop]
-groups = ["desktop"]           # appended, not exclusive
+groups = ["deps", "tools", "dev"]   # appended, not exclusive
 official = ["tlp"]
+
+[installers.tailscale]
+check = "command -v tailscale"
+run = "curl -fsSL https://tailscale.com/install.sh | sh"
 
 [repos.mango]
 url = "https://github.com/enes-ea/mango"
@@ -130,6 +154,8 @@ bootstrap = true
 
 Notes:
 
+- AUR groups live in `[packages.aur_groups]` or
+  `[packages.arch.aur_groups]` so AUR names are never passed to `pacman`.
 - `packages = [...]` inside a host section is accepted as an alias for
   `official`.
 - A group referenced by a host must exist in the generic or distro groups.
@@ -155,9 +181,10 @@ Defaults are `<root>/links.json`, `<root>/.dot`, and
 1. Native system upgrade: `pacman -Syu`, or `apt-get update && apt-get upgrade`.
 2. AUR upgrade with `paru -Sua` on Arch.
 3. Install missing declared packages.
-4. Clone/fetch/fast-forward managed repositories.
-5. Rebuild repositories whose commit or build definition changed.
-6. Run the vendor bootstrap script.
+4. Reconcile third-party installers whose check fails.
+5. Clone/fetch/fast-forward managed repositories.
+6. Rebuild repositories whose commit or build definition changed.
+7. Run the vendor bootstrap script.
 
 Use the `--no-*` flags or the `[update]` section to skip stages.
 
@@ -165,6 +192,20 @@ Package commands use `sudo` when not running as root. `--yes` adds
 `--noconfirm` for pacman/paru, `-y` for apt, and
 `DEBIAN_FRONTEND=noninteractive` for apt. `apt-get update` is run
 automatically before installs and upgrades.
+
+## Installers
+
+Third-party software that is not in apt/pacman uses a tiny declarative
+installer:
+
+```toml
+[installers.tailscale]
+check = "command -v tailscale"
+run = "curl -fsSL https://tailscale.com/install.sh | sh"
+```
+
+`dot install` runs it only when the check fails. The check must be read-only.
+Use `--force` to rerun. See [docs/packages.md](docs/packages.md).
 
 ## State and logs
 
@@ -192,6 +233,11 @@ The tooling supports Ubuntu 24.04+ desktop and server, but the reference
 dotfiles in `enes-ea/.files` target an Arch + Wayland setup. On Ubuntu, expect
 to adjust package names, skip Arch-only configs, or maintain a separate branch
 of configs while sharing this bootstrap tool.
+
+## Documentation
+
+- [Packages and groups](docs/packages.md)
+- [Roadmap and TODO](docs/roadmap.md)
 
 ## Development
 
