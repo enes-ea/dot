@@ -197,6 +197,9 @@ func (c *Config) ExpandGroups(groups []string, distros ...string) (official, aur
 		official = append(official, gOfficial...)
 		aur = append(aur, gAUR...)
 	}
+	if distro == "ubuntu" {
+		aur = nil
+	}
 	return unique(official), unique(aur), nil
 }
 
