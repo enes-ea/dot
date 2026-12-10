@@ -107,6 +107,67 @@ url = "a"
 	}
 }
 
+func TestResolvePackagesForDistroAndEdition(t *testing.T) {
+	path := writeConfig(t, `
+[packages]
+official = ["git"]
+aur = ["yay"]
+snap = ["core"]
+
+[packages.arch]
+official = ["pacman"]
+aur = ["paru"]
+[packages.arch.groups]
+desktop = ["mango"]
+
+[packages.ubuntu]
+official = ["apt"]
+snap = ["snapd"]
+[packages.ubuntu.groups]
+desktop = ["ubuntu-desktop"]
+server = ["ubuntu-server"]
+
+[host.laptop]
+groups = ["dev"]
+
+[packages.groups]
+dev = ["go"]
+`)
+	cfg, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	official, aur, snap, err := cfg.ResolvePackagesFor("laptop", "arch", "desktop")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range []string{"git", "pacman", "mango", "go", "yay", "paru"} {
+		if !contains(append(append(official, aur...), snap...), p) {
+			t.Fatalf("arch desktop missing %s: official=%v aur=%v snap=%v", p, official, aur, snap)
+		}
+	}
+
+	official, aur, snap, err = cfg.ResolvePackagesFor("laptop", "ubuntu", "server")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(aur) != 0 {
+		t.Fatalf("ubuntu should not have AUR packages: %v", aur)
+	}
+	for _, p := range []string{"git", "apt", "ubuntu-server", "go"} {
+		if !contains(official, p) {
+			t.Fatalf("ubuntu server missing %s: %v", p, official)
+		}
+	}
+	if !contains(snap, "snapd") {
+		t.Fatalf("ubuntu snap missing snapd: %v", snap)
+	}
+	if contains(official, "ubuntu-desktop") {
+		t.Fatalf("server edition pulled desktop group: %v", official)
+	}
+}
+
 func contains(hay []string, needle string) bool {
 	for _, s := range hay {
 		if s == needle {

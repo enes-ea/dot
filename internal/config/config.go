@@ -1,4 +1,5 @@
-// Package config loads dot.toml and resolves host-specific package sets.
+// Package config loads dot.toml and resolves host- and distro-specific
+// package sets.
 package config
 
 import (
@@ -20,10 +21,22 @@ type Config struct {
 	Settings SettingsConfig         `toml:"settings"`
 }
 
-// PackagesConfig declares packages and named package groups.
+// PackagesConfig declares packages and named package groups. Generic entries
+// apply to every distro; Arch and Ubuntu overlays handle name differences.
 type PackagesConfig struct {
 	Official []string            `toml:"official"`
 	AUR      []string            `toml:"aur"`
+	Snap     []string            `toml:"snap"`
+	Groups   map[string][]string `toml:"groups"`
+	Arch     *DistroPackages     `toml:"arch"`
+	Ubuntu   *DistroPackages     `toml:"ubuntu"`
+}
+
+// DistroPackages is a per-distro package overlay.
+type DistroPackages struct {
+	Official []string            `toml:"official"`
+	AUR      []string            `toml:"aur"`
+	Snap     []string            `toml:"snap"`
 	Groups   map[string][]string `toml:"groups"`
 }
 
@@ -33,6 +46,7 @@ type HostConfig struct {
 	Official []string `toml:"official"`
 	Packages []string `toml:"packages"` // alias for official
 	AUR      []string `toml:"aur"`
+	Snap     []string `toml:"snap"`
 }
 
 // RepoConfig is a managed Git repository.
@@ -55,6 +69,7 @@ type BuildConfig struct {
 type UpdateConfig struct {
 	System    *bool `toml:"system"`
 	AUR       *bool `toml:"aur"`
+	Snap      *bool `toml:"snap"`
 	Bootstrap *bool `toml:"bootstrap"`
 }
 
@@ -67,6 +82,7 @@ type SettingsConfig struct {
 
 func (u UpdateConfig) SystemEnabled() bool    { return u.System == nil || *u.System }
 func (u UpdateConfig) AUREnabled() bool       { return u.AUR == nil || *u.AUR }
+func (u UpdateConfig) SnapEnabled() bool      { return u.Snap == nil || *u.Snap }
 func (u UpdateConfig) BootstrapEnabled() bool { return u.Bootstrap == nil || *u.Bootstrap }
 
 // Load parses path, applying defaults for unset paths.
@@ -86,6 +102,11 @@ func Load(path string) (*Config, error) {
 	if c.Packages.Groups == nil {
 		c.Packages.Groups = map[string][]string{}
 	}
+	for _, d := range []*DistroPackages{c.Packages.Arch, c.Packages.Ubuntu} {
+		if d != nil && d.Groups == nil {
+			d.Groups = map[string][]string{}
+		}
+	}
 	return &c, nil
 }
 
@@ -101,41 +122,69 @@ func SelectHost() string {
 	return h
 }
 
-// ResolvePackages returns the official and AUR package lists, expanded with
-// groups and the host overlay for host.
+// ResolvePackages returns the native and AUR package lists without distro
+// overlays. It is kept for callers that only understand Arch.
 func (c *Config) ResolvePackages(host string) (official, aur []string, err error) {
-	o := append([]string(nil), c.Packages.Official...)
-	a := append([]string(nil), c.Packages.AUR...)
+	official, aur, _, err = c.ResolvePackagesFor(host, "", "")
+	return
+}
+
+// ResolvePackagesFor returns official, AUR, and snap packages after applying
+// the distro overlay, the edition group, and the host overlay.
+func (c *Config) ResolvePackagesFor(host, distro, edition string) (official, aur, snap []string, err error) {
+	official = append(official, c.Packages.Official...)
+	aur = append(aur, c.Packages.AUR...)
+	snap = append(snap, c.Packages.Snap...)
+
+	if dp := c.distroPackages(distro); dp != nil {
+		official = append(official, dp.Official...)
+		aur = append(aur, dp.AUR...)
+		snap = append(snap, dp.Snap...)
+	}
+
+	// A group named after the edition (desktop/server) is included
+	// automatically when it exists.
+	if edition != "" {
+		official = append(official, c.groupPackages(edition, distro)...)
+	}
 
 	if h, ok := c.Host[host]; ok {
-		o = append(o, h.Official...)
-		o = append(o, h.Packages...)
-		a = append(a, h.AUR...)
+		official = append(official, h.Official...)
+		official = append(official, h.Packages...)
+		aur = append(aur, h.AUR...)
+		snap = append(snap, h.Snap...)
 		for _, g := range h.Groups {
-			pkgs, ok := c.Packages.Groups[g]
+			merged, ok := c.lookupGroups(g, distro)
 			if !ok {
-				return nil, nil, fmt.Errorf("host %q references unknown package group %q", host, g)
+				return nil, nil, nil, fmt.Errorf("host %q references unknown package group %q", host, g)
 			}
-			o = append(o, pkgs...)
+			official = append(official, merged...)
 		}
 	}
 
-	o = unique(o)
-	a = unique(a)
-	return o, a, nil
+	// AUR only exists on Arch. Silently drop it on Ubuntu so a shared config
+	// stays valid.
+	if distro == "ubuntu" {
+		aur = nil
+	}
+	return unique(official), unique(aur), unique(snap), nil
 }
 
-// ExpandGroups returns all packages belonging to the named groups.
-func (c *Config) ExpandGroups(groups []string) ([]string, error) {
+// ExpandGroups returns all packages belonging to the named groups. Groups are
+// looked up in the generic list and the distro overlay. The distro argument is
+// optional for backwards compatibility.
+func (c *Config) ExpandGroups(groups []string, distros ...string) ([]string, error) {
+	distro := ""
+	if len(distros) > 0 {
+		distro = distros[0]
+	}
 	var out []string
 	for _, g := range groups {
-		pkgs, ok := c.Packages.Groups[g]
+		pkgs, ok := c.lookupGroups(g, distro)
 		if !ok {
 			return nil, fmt.Errorf("unknown package group %q", g)
 		}
-		for _, p := range pkgs {
-			out = append(out, p)
-		}
+		out = append(out, pkgs...)
 	}
 	return unique(out), nil
 }
@@ -163,6 +212,38 @@ func (c *Config) BuildNames() []string {
 // RepoDest returns the expanded destination for a repo.
 func (r RepoConfig) RepoDest() (string, error) {
 	return ExpandHome(r.Dest)
+}
+
+func (c *Config) distroPackages(distro string) *DistroPackages {
+	switch distro {
+	case "arch":
+		return c.Packages.Arch
+	case "ubuntu":
+		return c.Packages.Ubuntu
+	default:
+		return nil
+	}
+}
+
+func (c *Config) groupPackages(group, distro string) []string {
+	pkgs, _ := c.lookupGroups(group, distro)
+	return pkgs
+}
+
+func (c *Config) lookupGroups(group, distro string) ([]string, bool) {
+	var out []string
+	found := false
+	if pkgs, ok := c.Packages.Groups[group]; ok {
+		out = append(out, pkgs...)
+		found = true
+	}
+	if dp := c.distroPackages(distro); dp != nil {
+		if pkgs, ok := dp.Groups[group]; ok {
+			out = append(out, pkgs...)
+			found = true
+		}
+	}
+	return out, found
 }
 
 // ExpandHome expands a leading ~ and environment variables.
