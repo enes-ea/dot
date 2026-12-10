@@ -11,7 +11,6 @@ official = [
   "golang-go", "nodejs", "npm", "build-essential", "pkg-config",
   "fonts-jetbrains-mono",
 ]
-snap = ["firefox"]
 
 [packages.ubuntu.groups]
 desktop = [
@@ -28,5 +27,4 @@ groups = ["desktop", "dev"]
 [update]
 system = true
 aur = false
-snap = true
 bootstrap = true

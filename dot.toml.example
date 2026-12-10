@@ -18,5 +18,4 @@ official = ["git", "curl"]
 [update]
 system = true
 aur = true
-snap = true
 bootstrap = true

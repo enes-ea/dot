@@ -107,7 +107,7 @@ func TestExamplesParse(t *testing.T) {
 			if err != nil {
 				t.Fatalf("Load: %v", err)
 			}
-			official, _, _, err := cfg.ResolvePackagesFor("example", tt.distro, tt.edition)
+			official, _, err := cfg.ResolvePackagesFor("example", tt.distro, tt.edition)
 			if err != nil {
 				t.Fatalf("Resolve: %v", err)
 			}
@@ -140,7 +140,6 @@ func TestResolvePackagesForDistroAndEdition(t *testing.T) {
 [packages]
 official = ["git"]
 aur = ["yay"]
-snap = ["core"]
 
 [packages.arch]
 official = ["pacman"]
@@ -150,7 +149,6 @@ desktop = ["mango"]
 
 [packages.ubuntu]
 official = ["apt"]
-snap = ["snapd"]
 [packages.ubuntu.groups]
 desktop = ["ubuntu-desktop"]
 server = ["ubuntu-server"]
@@ -166,17 +164,17 @@ dev = ["go"]
 		t.Fatal(err)
 	}
 
-	official, aur, snap, err := cfg.ResolvePackagesFor("laptop", "arch", "desktop")
+	official, aur, err := cfg.ResolvePackagesFor("laptop", "arch", "desktop")
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, p := range []string{"git", "pacman", "mango", "go", "yay", "paru"} {
-		if !contains(append(append(official, aur...), snap...), p) {
-			t.Fatalf("arch desktop missing %s: official=%v aur=%v snap=%v", p, official, aur, snap)
+		if !contains(append(official, aur...), p) {
+			t.Fatalf("arch desktop missing %s: official=%v aur=%v", p, official, aur)
 		}
 	}
 
-	official, aur, snap, err = cfg.ResolvePackagesFor("laptop", "ubuntu", "server")
+	official, aur, err = cfg.ResolvePackagesFor("laptop", "ubuntu", "server")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -187,9 +185,6 @@ dev = ["go"]
 		if !contains(official, p) {
 			t.Fatalf("ubuntu server missing %s: %v", p, official)
 		}
-	}
-	if !contains(snap, "snapd") {
-		t.Fatalf("ubuntu snap missing snapd: %v", snap)
 	}
 	if contains(official, "ubuntu-desktop") {
 		t.Fatalf("server edition pulled desktop group: %v", official)

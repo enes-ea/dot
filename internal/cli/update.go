@@ -16,7 +16,6 @@ func newUpdateCmd(a *App) *cobra.Command {
 	var (
 		noSystem    bool
 		noAUR       bool
-		noSnap      bool
 		noPackages  bool
 		noRepos     bool
 		noBuild     bool
@@ -41,7 +40,7 @@ func newUpdateCmd(a *App) *cobra.Command {
 			rm := &repo.Manager{Runner: a.Runner, Force: a.Force, FFOnly: true}
 			bm := &build.Manager{Runner: a.Runner, State: a.State, StatePath: a.StatePath, Force: a.Force}
 
-			_, _, declaredSnap, err := a.Config.ResolvePackagesFor(hostForConfig(), string(a.Distro), a.Edition)
+			_, _, err := a.Config.ResolvePackagesFor(hostForConfig(), string(a.Distro), a.Edition)
 			if err != nil {
 				return err
 			}
@@ -62,12 +61,6 @@ func newUpdateCmd(a *App) *cobra.Command {
 				if a.Distro == system.Arch && a.Config.Update.AUREnabled() && !noAUR {
 					a.Runner.Step("aur packages")
 					if err := a.step(&c, func() error { return pm.UpdateAUR(ctx) }); err != nil {
-						return err
-					}
-				}
-				if len(declaredSnap) > 0 && a.Config.Update.SnapEnabled() && !noSnap {
-					a.Runner.Step("snap packages")
-					if err := a.step(&c, func() error { return pm.UpdateSnap(ctx) }); err != nil {
 						return err
 					}
 				}
@@ -138,7 +131,6 @@ func newUpdateCmd(a *App) *cobra.Command {
 	f := cmd.Flags()
 	f.BoolVar(&noSystem, "no-system", false, "skip the native system update")
 	f.BoolVar(&noAUR, "no-aur", false, "skip paru -Sua on Arch")
-	f.BoolVar(&noSnap, "no-snap", false, "skip snap refresh on Ubuntu")
 	f.BoolVar(&noPackages, "no-packages", false, "skip reconciling declared packages")
 	f.BoolVar(&noRepos, "no-repos", false, "skip repository sync")
 	f.BoolVar(&noBuild, "no-build", false, "skip builds")

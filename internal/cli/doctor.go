@@ -70,23 +70,16 @@ func newDoctorCmd(a *App) *cobra.Command {
 			if err := a.loadConfig(); err != nil {
 				warn("%v", err)
 			} else {
-				official, aur, snap, err := a.Config.ResolvePackagesFor(config.SelectHost(), string(a.Distro), a.Edition)
+				official, aur, err := a.Config.ResolvePackagesFor(config.SelectHost(), string(a.Distro), a.Edition)
 				if err != nil {
 					warn("%v", err)
 				} else {
-					ok("%d native, %d aur, %d snap package(s) for host %q", len(official), len(aur), len(snap), config.SelectHost())
+					ok("%d native, %d aur package(s) for host %q", len(official), len(aur), config.SelectHost())
 					if len(aur) > 0 {
 						if _, err := exec.LookPath("paru"); err != nil {
 							warn("paru not found but AUR packages are declared")
 						} else {
 							ok("paru found for AUR packages")
-						}
-					}
-					if len(snap) > 0 {
-						if _, err := exec.LookPath("snap"); err != nil {
-							warn("snap not found but snap packages are declared")
-						} else {
-							ok("snap found for snap packages")
 						}
 					}
 				}

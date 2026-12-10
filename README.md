@@ -10,7 +10,7 @@ Supported platforms:
 | Platform | Native packages | Extra | Editions |
 |----------|-----------------|-------|----------|
 | Arch Linux | `pacman` | `paru` (AUR) | any |
-| Ubuntu 24.04+ | `apt` | `snap` | `desktop`, `server` |
+| Ubuntu 24.04+ | `apt` | installers | `desktop`, `server` |
 
 This is a rewrite of the Bash `bin/dot` / `bin/dot-bootstrap` scripts in the
 [enes-ea/.files](https://github.com/enes-ea/.files) repository.
@@ -20,7 +20,7 @@ This is a rewrite of the Bash `bin/dot` / `bin/dot-bootstrap` scripts in the
 ```text
 dot                     Link configs (same as `dot link`)
 dot link                Link links.json entries and host profiles
-dot install             Install missing native, AUR, and snap packages
+dot install             Install missing native and AUR packages
 dot repos               Clone missing repos and fast-forward managed ones
 dot build [name...]     Build/install repos whose commit or build changed
 dot update              System update, packages, repos, builds, vendor files
@@ -45,7 +45,7 @@ Global flags:
 | `--backup` | Move existing link targets into `.backups/` |
 | `--verbose` / `-v` | Print every executed command |
 
-Update flags: `--no-system`, `--no-aur`, `--no-snap`, `--no-packages`,
+Update flags: `--no-system`, `--no-aur`, `--no-packages`,
 `--no-repos`, `--no-build`, `--no-bootstrap`.
 
 ## Platform detection
@@ -62,7 +62,7 @@ dot update --distro arch
 ```
 
 On Ubuntu, AUR packages are ignored automatically so a shared manifest stays
-valid. `snap` packages are installed and updated with `snap`.
+valid. Third-party software is handled by installers instead of snap.
 
 ## Install
 
@@ -96,7 +96,6 @@ Package resolution order:
 [packages]
 official = ["git", "curl"]
 aur = ["paru"]                 # Arch only
-snap = ["core"]                # Ubuntu/Snap
 
 [packages.arch]
 official = ["pacman"]
@@ -105,7 +104,6 @@ desktop = ["mango", "fuzzel"]
 
 [packages.ubuntu]
 official = ["apt"]
-snap = ["snapd"]
 [packages.ubuntu.groups]
 desktop = ["ubuntu-desktop"]
 server = ["openssh-server"]
@@ -127,7 +125,6 @@ install = "sudo make install"
 [update]
 system = true
 aur = true
-snap = true
 bootstrap = true
 ```
 
@@ -157,11 +154,10 @@ Defaults are `<root>/links.json`, `<root>/.dot`, and
 
 1. Native system upgrade: `pacman -Syu`, or `apt-get update && apt-get upgrade`.
 2. AUR upgrade with `paru -Sua` on Arch.
-3. `snap refresh` when snap packages are declared.
-4. Install missing declared packages.
-5. Clone/fetch/fast-forward managed repositories.
-6. Rebuild repositories whose commit or build definition changed.
-7. Run the vendor bootstrap script.
+3. Install missing declared packages.
+4. Clone/fetch/fast-forward managed repositories.
+5. Rebuild repositories whose commit or build definition changed.
+6. Run the vendor bootstrap script.
 
 Use the `--no-*` flags or the `[update]` section to skip stages.
 
@@ -187,7 +183,7 @@ install command, directory, env) are unchanged. Use `--force` to rebuild.
   matching the previous behavior.
 - The recursive-symlink guard from the Bash deployer is preserved.
 - Repositories with uncommitted changes are not pulled unless `--force`.
-- Package operations shell out to `pacman`/`paru` or `apt`/`snap`; `libalpm` and
+- Package operations shell out to `pacman`/`paru` or `apt`; `libalpm` and
   `apt` libraries are not reimplemented.
 
 ## Ubuntu caveat

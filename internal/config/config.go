@@ -26,7 +26,6 @@ type Config struct {
 type PackagesConfig struct {
 	Official []string            `toml:"official"`
 	AUR      []string            `toml:"aur"`
-	Snap     []string            `toml:"snap"`
 	Groups   map[string][]string `toml:"groups"`
 	Arch     *DistroPackages     `toml:"arch"`
 	Ubuntu   *DistroPackages     `toml:"ubuntu"`
@@ -36,7 +35,6 @@ type PackagesConfig struct {
 type DistroPackages struct {
 	Official []string            `toml:"official"`
 	AUR      []string            `toml:"aur"`
-	Snap     []string            `toml:"snap"`
 	Groups   map[string][]string `toml:"groups"`
 }
 
@@ -46,7 +44,6 @@ type HostConfig struct {
 	Official []string `toml:"official"`
 	Packages []string `toml:"packages"` // alias for official
 	AUR      []string `toml:"aur"`
-	Snap     []string `toml:"snap"`
 }
 
 // RepoConfig is a managed Git repository.
@@ -69,7 +66,6 @@ type BuildConfig struct {
 type UpdateConfig struct {
 	System    *bool `toml:"system"`
 	AUR       *bool `toml:"aur"`
-	Snap      *bool `toml:"snap"`
 	Bootstrap *bool `toml:"bootstrap"`
 }
 
@@ -82,7 +78,6 @@ type SettingsConfig struct {
 
 func (u UpdateConfig) SystemEnabled() bool    { return u.System == nil || *u.System }
 func (u UpdateConfig) AUREnabled() bool       { return u.AUR == nil || *u.AUR }
-func (u UpdateConfig) SnapEnabled() bool      { return u.Snap == nil || *u.Snap }
 func (u UpdateConfig) BootstrapEnabled() bool { return u.Bootstrap == nil || *u.Bootstrap }
 
 // Load parses path, applying defaults for unset paths.
@@ -125,21 +120,19 @@ func SelectHost() string {
 // ResolvePackages returns the native and AUR package lists without distro
 // overlays. It is kept for callers that only understand Arch.
 func (c *Config) ResolvePackages(host string) (official, aur []string, err error) {
-	official, aur, _, err = c.ResolvePackagesFor(host, "", "")
+	official, aur, err = c.ResolvePackagesFor(host, "", "")
 	return
 }
 
-// ResolvePackagesFor returns official, AUR, and snap packages after applying
-// the distro overlay, the edition group, and the host overlay.
-func (c *Config) ResolvePackagesFor(host, distro, edition string) (official, aur, snap []string, err error) {
+// ResolvePackagesFor returns official and AUR packages after applying the
+// distro overlay, the edition group, and the host overlay.
+func (c *Config) ResolvePackagesFor(host, distro, edition string) (official, aur []string, err error) {
 	official = append(official, c.Packages.Official...)
 	aur = append(aur, c.Packages.AUR...)
-	snap = append(snap, c.Packages.Snap...)
 
 	if dp := c.distroPackages(distro); dp != nil {
 		official = append(official, dp.Official...)
 		aur = append(aur, dp.AUR...)
-		snap = append(snap, dp.Snap...)
 	}
 
 	// A group named after the edition (desktop/server) is included
@@ -152,11 +145,10 @@ func (c *Config) ResolvePackagesFor(host, distro, edition string) (official, aur
 		official = append(official, h.Official...)
 		official = append(official, h.Packages...)
 		aur = append(aur, h.AUR...)
-		snap = append(snap, h.Snap...)
 		for _, g := range h.Groups {
 			merged, ok := c.lookupGroups(g, distro)
 			if !ok {
-				return nil, nil, nil, fmt.Errorf("host %q references unknown package group %q", host, g)
+				return nil, nil, fmt.Errorf("host %q references unknown package group %q", host, g)
 			}
 			official = append(official, merged...)
 		}
@@ -167,7 +159,7 @@ func (c *Config) ResolvePackagesFor(host, distro, edition string) (official, aur
 	if distro == "ubuntu" {
 		aur = nil
 	}
-	return unique(official), unique(aur), unique(snap), nil
+	return unique(official), unique(aur), nil
 }
 
 // ExpandGroups returns all packages belonging to the named groups. Groups are

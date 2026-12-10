@@ -61,26 +61,6 @@ func Missing(installed map[string]struct{}, declared []string) []string {
 	return out
 }
 
-// InstalledSnap returns the set of installed snap packages.
-func (m *Manager) InstalledSnap(ctx context.Context) (map[string]struct{}, error) {
-	if _, err := exec.LookPath("snap"); err != nil {
-		return nil, fmt.Errorf("snap is not installed")
-	}
-	out, err := m.Runner.Output(ctx, "", "snap", "list")
-	if err != nil {
-		return nil, fmt.Errorf("query snap packages: %w", err)
-	}
-	set := map[string]struct{}{}
-	for _, line := range splitLines(out) {
-		fields := strings.Fields(line)
-		if len(fields) == 0 || fields[0] == "Name" {
-			continue
-		}
-		set[fields[0]] = struct{}{}
-	}
-	return set, nil
-}
-
 // Install installs native packages.
 func (m *Manager) Install(ctx context.Context, packages []string) error {
 	if len(packages) == 0 {
@@ -131,22 +111,6 @@ func (m *Manager) InstallAUR(ctx context.Context, packages []string) error {
 	return m.Runner.Command(ctx, "paru", args...)
 }
 
-// InstallSnap installs snap packages.
-func (m *Manager) InstallSnap(ctx context.Context, packages []string) error {
-	if len(packages) == 0 {
-		return nil
-	}
-	if _, err := exec.LookPath("snap"); err != nil {
-		return fmt.Errorf("snap packages requested but snap is not installed: %v", packages)
-	}
-	for _, p := range packages {
-		if err := m.runAsRoot(ctx, nil, "snap", "install", p); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
 // UpdateSystem updates all native packages.
 func (m *Manager) UpdateSystem(ctx context.Context) error {
 	switch m.Distro {
@@ -186,14 +150,6 @@ func (m *Manager) UpdateAUR(ctx context.Context) error {
 		args = append(args, "--noconfirm")
 	}
 	return m.Runner.Command(ctx, "paru", args...)
-}
-
-// UpdateSnap refreshes all snap packages.
-func (m *Manager) UpdateSnap(ctx context.Context) error {
-	if _, err := exec.LookPath("snap"); err != nil {
-		return fmt.Errorf("snap is not installed")
-	}
-	return m.runAsRoot(ctx, nil, "snap", "refresh")
 }
 
 func (m *Manager) aptUpdate(ctx context.Context) error {

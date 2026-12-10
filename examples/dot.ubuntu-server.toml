@@ -26,5 +26,4 @@ groups = ["server", "dev"]
 [update]
 system = true
 aur = false
-snap = false
 bootstrap = true
