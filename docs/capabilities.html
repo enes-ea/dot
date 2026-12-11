@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>dot capabilities</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #1e1e2e;
+    --panel: #181825;
+    --text: #cdd6f4;
+    --muted: #a6adc8;
+    --line: #313244;
+    --pink: #f5bde6;
+    --blue: #8aadf4;
+    --green: #a6da95;
+    --yellow: #eed49f;
+    --red: #ed8796;
+    --purple: #c6a0f6;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 16px/1.55 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  main { max-width: 980px; margin: 0 auto; padding: 48px 24px 80px; }
+  h1 { margin: 0 0 4px; font-size: 2.2rem; color: var(--pink); }
+  h2 { margin: 42px 0 12px; font-size: 1.2rem; color: var(--blue); }
+  p, li { color: var(--muted); }
+  .sub { margin: 0 0 32px; }
+  .badge {
+    display: inline-block; padding: 2px 9px; border-radius: 999px;
+    border: 1px solid var(--line); font-size: .78rem; color: var(--muted);
+    margin-right: 6px;
+  }
+  table { width: 100%; border-collapse: collapse; margin: 12px 0 4px; }
+  th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--text); font-weight: 600; }
+  td { color: var(--muted); }
+  code {
+    font-family: ui-monospace, SFMono-Regular, "JetBrains Mono", monospace;
+    font-size: .88em; color: var(--purple);
+    background: var(--panel); padding: 1px 5px; border-radius: 4px;
+  }
+  .ok { color: var(--green); }
+  .warn { color: var(--yellow); }
+  .no { color: var(--red); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; }
+  .card h3 { margin: 0 0 6px; font-size: 1rem; color: var(--purple); }
+  .card ul { margin: 0; padding-left: 18px; }
+  footer { margin-top: 52px; color: var(--muted); font-size: .85rem; }
+  a { color: var(--blue); }
+</style>
+</head>
+<body>
+<main>
+  <h1>dot capabilities</h1>
+  <p class="sub">
+    A declarative bootstrap and maintenance tool for dotfiles, packages,
+    repositories, builds, and installers.
+    <br>
+    <span class="badge">v0.3.0</span>
+    <span class="badge">Go</span>
+    <span class="badge">Arch</span>
+    <span class="badge">Ubuntu</span>
+    <span class="badge">Windows</span>
+  </p>
+
+  <h2>Commands</h2>
+  <table>
+    <thead><tr><th>Command</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>dot</code> / <code>dot link</code></td><td>Links <code>links.json</code> entries and host profiles into the config directory and <code>$HOME</code>. Supports globs, <code>--backup</code>, and <code>--link-mode auto|symlink|copy</code>.</td></tr>
+      <tr><td><code>dot prune</code></td><td>Removes previously deployed links that are no longer in the manifest. Only touches recorded symlinks that point inside the dotfiles root.</td></tr>
+      <tr><td><code>dot install</code></td><td>Installs missing packages. Uses <code>pacman</code>/<code>paru</code> on Arch, <code>apt</code> on Ubuntu, and <code>scoop</code> on Windows. Supports <code>--only</code>, <code>--group</code>, <code>--yes</code>, and <code>--dry-run</code>.</td></tr>
+      <tr><td><code>dot repos</code></td><td>Clones missing managed repositories, verifies remotes, refuses dirty trees unless forced, then fetches and fast-forwards. Honors <code>depends_on</code>.</td></tr>
+      <tr><td><code>dot build [name...]</code></td><td>Builds and installs managed repositories only when the commit or build definition changed. Honors <code>depends_on</code> and per-build shells.</td></tr>
+      <tr><td><code>dot update</code></td><td>Pipeline: system upgrade, AUR update, missing packages, installers, repositories, builds, and vendor bootstrap. Every stage can be skipped.</td></tr>
+      <tr><td><code>dot status</code></td><td>Shows platform, missing packages, installer state, repository state, and stale builds. <code>--json</code> for scripts, <code>--exit-code</code> for drift checks.</td></tr>
+      <tr><td><code>dot config check</code></td><td>Validates unknown group references, missing fields, bad repo/build references, dependency cycles, and missing installer checks.</td></tr>
+      <tr><td><code>dot doctor</code></td><td>Checks the platform, package manager, git, sudo/paru where relevant, config, and deployed links.</td></tr>
+      <tr><td><code>dot completion</code></td><td>Prints or installs bash, zsh, fish, and PowerShell completion. PowerShell install also sources the script from the user profile.</td></tr>
+      <tr><td><code>dot version</code></td><td>Prints version, commit, and build date.</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Platforms</h2>
+  <table>
+    <thead><tr><th>Platform</th><th>Packages</th><th>AUR</th><th>Notes</th></tr></thead>
+    <tbody>
+      <tr><td>Arch Linux</td><td><code>pacman</code></td><td class="ok">yes, via <code>paru</code></td><td>Full support.</td></tr>
+      <tr><td>Ubuntu 24.04+ / Debian family</td><td><code>apt</code></td><td class="no">no</td><td>Desktop and server editions. AUR entries are ignored.</td></tr>
+      <tr><td>Windows</td><td><code>scoop</code></td><td class="no">no</td><td>Terminal tooling only. Junctions/hardlinks avoid admin. PowerShell is the default shell.</td></tr>
+    </tbody>
+  </table>
+  <p>
+    Snap and Flatpak are intentionally unsupported. Native Windows support does not
+    manage the desktop, services, or system settings.
+  </p>
+
+  <h2>Manifest features</h2>
+  <div class="grid">
+    <div class="card">
+      <h3>Packages</h3>
+      <ul>
+        <li>Base, distro, edition, and host overlays</li>
+        <li>Groups: <code>deps</code>, <code>tools</code>, <code>dev</code>, <code>desktop</code>, <code>server</code></li>
+        <li>Separate AUR group tables</li>
+        <li>Only missing packages are installed</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>Repositories</h3>
+      <ul>
+        <li>Clone, fetch, fast-forward</li>
+        <li>Branch selection</li>
+        <li>Dirty-tree protection</li>
+        <li><code>depends_on</code> ordering</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>Builds</h3>
+      <ul>
+        <li>Per-repo <code>cmd</code>, <code>install</code>, <code>dir</code>, <code>env</code></li>
+        <li>Shell selection: sh, bash, zsh, PowerShell, cmd</li>
+        <li>Commit + definition hash caching</li>
+        <li><code>--force</code> rebuilds</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>Links</h3>
+      <ul>
+        <li><code>links.json</code> plus host profiles</li>
+        <li>Directory and file targets, globs</li>
+        <li>Recursive-symlink guard</li>
+        <li>Inventory-based pruning</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>Installers</h3>
+      <ul>
+        <li>Declarative <code>check</code> and <code>run</code></li>
+        <li>Runs only when the check fails</li>
+        <li>Per-installer shell</li>
+        <li>Reconciled by install and update</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>Operations</h3>
+      <ul>
+        <li>Colored, aligned output and <code>--no-color</code></li>
+        <li><code>--dry-run</code>, <code>--verbose</code>, <code>--keep-going</code></li>
+        <li>State in <code>.dot/state.json</code>, logs, and a run lock</li>
+        <li>Machine-readable status</li>
+      </ul>
+    </div>
+  </div>
+
+  <h2>Safety</h2>
+  <table>
+    <tbody>
+      <tr><td>Dry run</td><td>Prints the full plan before changing anything.</td></tr>
+      <tr><td>Link backup</td><td>Existing targets move to <code>.backups/</code> only with <code>--backup</code>.</td></tr>
+      <tr><td>Prune scope</td><td>Only removes recorded symlinks that resolve inside the dotfiles root.</td></tr>
+      <tr><td>Repo safety</td><td>Dirty repositories are not pulled unless <code>--force</code>.</td></tr>
+      <tr><td>Concurrency</td><td>A per-root lock prevents overlapping mutating runs.</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Not included</h2>
+  <ul>
+    <li>Snap, Flatpak, or third-party apt repository management</li>
+    <li>Windows desktop/session management</li>
+    <li>Package uninstall or rollback</li>
+    <li>Reimplementing package manager internals</li>
+  </ul>
+
+  <footer>
+    Generated documentation for the <code>dot</code> repository.
+    See the README and roadmap for current status.
+  </footer>
+</main>
+</body>
+</html>
