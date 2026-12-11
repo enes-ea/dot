@@ -26,6 +26,10 @@ func newPruneCmd(a *App) *cobra.Command {
 			if err != nil {
 				return err
 			}
+			entries, err := a.linkEntries()
+			if err != nil {
+				return err
+			}
 			return a.withLock(func() error {
 				return link.Prune(link.Options{
 					Root:      a.Root,
@@ -33,6 +37,7 @@ func newPruneCmd(a *App) *cobra.Command {
 					Config:    configDir,
 					Links:     a.LinksPath,
 					Inventory: a.inventoryPath(),
+					Entries:   entries,
 					Mode:      a.LinkMode,
 					DryRun:    a.DryRun,
 					Out:       a.Out,

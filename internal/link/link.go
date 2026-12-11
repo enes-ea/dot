@@ -36,6 +36,7 @@ type Options struct {
 	Config    string
 	Links     string
 	Inventory string
+	Entries   []Entry
 	Mode      string
 	DryRun    bool
 	Backup    bool
@@ -137,6 +138,22 @@ func Prune(opts Options) error {
 	return nil
 }
 
+// ExpectedPaths returns the link paths that Deploy would create.
+func ExpectedPaths(opts Options) ([]string, error) {
+	if err := normalize(&opts); err != nil {
+		return nil, err
+	}
+	actions, err := plan(opts)
+	if err != nil {
+		return nil, err
+	}
+	paths := make([]string, 0, len(actions))
+	for _, act := range actions {
+		paths = append(paths, act.LinkPath)
+	}
+	return paths, nil
+}
+
 // SaveInventory records the link paths deployed by the last run.
 func SaveInventory(path string, actions []action) error {
 	if path == "" {
@@ -230,14 +247,22 @@ func normalize(opts *Options) error {
 }
 
 func plan(opts Options) ([]action, error) {
-	entries, err := Load(opts.Links)
-	if err != nil {
-		return nil, err
+	entries := opts.Entries
+	if entries == nil {
+		var err error
+		entries, err = Load(opts.Links)
+		if err != nil {
+			return nil, err
+		}
 	}
 	var actions []action
 	for _, e := range entries {
-		target := filepath.Join(opts.Root, e.Src)
 		if e.Glob != "" {
+			target := filepath.Join(opts.Root, e.Src)
+			if ok, reason := typeMatches(e.Type, target); !ok {
+				opts.UI.Warnf("%s: %s, skipping", e.Src, reason)
+				continue
+			}
 			matches, err := filepath.Glob(filepath.Join(opts.Home, e.Glob))
 			if err != nil {
 				return nil, fmt.Errorf("glob %q: %w", e.Glob, err)
@@ -260,21 +285,174 @@ func plan(opts Options) ([]action, error) {
 			}
 			continue
 		}
-		base := opts.Config
-		if e.Root == "home" {
-			base = opts.Home
+		entryActions, err := planEntry(opts, e)
+		if err != nil {
+			return nil, err
 		}
-		actions = append(actions, action{
-			Target:   target,
-			LinkPath: filepath.Join(base, e.Dst),
-			Label:    e.Src,
-		})
+		actions = append(actions, entryActions...)
 	}
 	profileActions, err := planProfiles(opts)
 	if err != nil {
 		return nil, err
 	}
 	return append(actions, profileActions...), nil
+}
+
+func planEntry(opts Options, e Entry) ([]action, error) {
+	base, err := linkBase(opts, e.Root)
+	if err != nil {
+		return nil, err
+	}
+	targetPattern := filepath.Join(opts.Root, e.Src)
+	if !strings.Contains(e.Src, "*") {
+		if strings.Contains(e.Dst, "*") {
+			return nil, fmt.Errorf("link %q: dst has a wildcard but src does not", e.Src)
+		}
+		if ok, reason := typeMatches(e.Type, targetPattern); !ok {
+			opts.UI.Warnf("%s: %s, skipping", e.Src, reason)
+			return nil, nil
+		}
+		return []action{{
+			Target:   targetPattern,
+			LinkPath: filepath.Join(base, e.Dst),
+			Label:    e.Src,
+		}}, nil
+	}
+	if err := validateWildcardPattern(e.Src); err != nil {
+		return nil, err
+	}
+	matches, err := filepath.Glob(targetPattern)
+	if err != nil {
+		return nil, fmt.Errorf("expand %q: %w", e.Src, err)
+	}
+	if len(matches) == 0 {
+		opts.UI.Warnf("%s matched no paths, skipping", e.Src)
+		return nil, nil
+	}
+	var actions []action
+	for _, match := range matches {
+		relSrc, err := filepath.Rel(opts.Root, match)
+		if err != nil {
+			return nil, err
+		}
+		if ok, reason := typeMatches(e.Type, match); !ok {
+			opts.UI.Warnf("%s: %s, skipping", relSrc, reason)
+			continue
+		}
+		dst := e.Dst
+		switch {
+		case strings.Contains(e.Dst, "*"):
+			dst, err = substituteDst(e.Dst, e.Src, relSrc)
+			if err != nil {
+				return nil, err
+			}
+		case len(matches) > 1:
+			dst = filepath.Join(e.Dst, filepath.Base(match))
+		}
+		actions = append(actions, action{
+			Target:   match,
+			LinkPath: filepath.Join(base, dst),
+			Label:    relSrc,
+		})
+	}
+	return actions, nil
+}
+
+func linkBase(opts Options, root string) (string, error) {
+	switch root {
+	case "", "config":
+		return opts.Config, nil
+	case "home":
+		return opts.Home, nil
+	default:
+		return "", fmt.Errorf("unknown link root %q (use home or omit)", root)
+	}
+}
+
+func validateWildcardPattern(src string) error {
+	for _, seg := range strings.Split(filepath.ToSlash(src), "/") {
+		switch {
+		case strings.Contains(seg, "**"):
+			return fmt.Errorf("link %q: recursive ** wildcards are not supported", src)
+		case strings.Count(seg, "*") > 1:
+			return fmt.Errorf("link %q: only one * per path segment is supported", src)
+		}
+	}
+	return nil
+}
+
+func substituteDst(dst, srcPattern, relSrc string) (string, error) {
+	srcSegs := strings.Split(filepath.ToSlash(srcPattern), "/")
+	relSegs := strings.Split(filepath.ToSlash(relSrc), "/")
+	if len(srcSegs) != len(relSegs) {
+		return "", fmt.Errorf("link %q: cannot match %q", srcPattern, relSrc)
+	}
+	var captures []string
+	for i, seg := range srcSegs {
+		if !strings.Contains(seg, "*") {
+			continue
+		}
+		capture, ok := captureSegment(seg, relSegs[i])
+		if !ok {
+			return "", fmt.Errorf("link %q: cannot capture segment %q from %q", srcPattern, seg, relSrc)
+		}
+		captures = append(captures, capture)
+	}
+	dstSegs := strings.Split(filepath.ToSlash(dst), "/")
+	used := 0
+	for i, seg := range dstSegs {
+		if !strings.Contains(seg, "*") {
+			continue
+		}
+		if strings.Count(seg, "*") > 1 {
+			return "", fmt.Errorf("link %q: only one * per dst segment is supported", dst)
+		}
+		if used >= len(captures) {
+			return "", fmt.Errorf("link %q: dst has more wildcards than src", dst)
+		}
+		dstSegs[i] = strings.Replace(seg, "*", captures[used], 1)
+		used++
+	}
+	if used != len(captures) {
+		return "", fmt.Errorf("link %q: dst has fewer wildcards than src", dst)
+	}
+	return filepath.FromSlash(strings.Join(dstSegs, "/")), nil
+}
+
+func captureSegment(pattern, value string) (string, bool) {
+	i := strings.Index(pattern, "*")
+	if i < 0 {
+		return "", false
+	}
+	prefix, suffix := pattern[:i], pattern[i+1:]
+	if !strings.HasPrefix(value, prefix) || !strings.HasSuffix(value, suffix) {
+		return "", false
+	}
+	if len(value) < len(prefix)+len(suffix) {
+		return "", false
+	}
+	return value[len(prefix) : len(value)-len(suffix)], true
+}
+
+func typeMatches(typ, path string) (bool, string) {
+	switch typ {
+	case "", "auto":
+		return true, ""
+	case "file", "dir":
+	default:
+		return false, fmt.Sprintf("unknown type %q", typ)
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		return false, err.Error()
+	}
+	if typ == "dir" && !info.IsDir() {
+		return false, "expected a directory"
+	}
+	if typ == "file" && info.IsDir() {
+		return false, "expected a file"
+	}
+	return true, ""
 }
 
 func planProfiles(opts Options) ([]action, error) {

@@ -3,6 +3,7 @@ package cli
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -88,6 +89,173 @@ func TestConfigCheck(t *testing.T) {
 	}
 	if out, err := runCLI(t, "config", "check", "--root", root); err == nil || !strings.Contains(out, "unknown package group") {
 		t.Fatalf("expected unknown group error, err=%v out=%s", err, out)
+	}
+}
+
+func TestEmbeddedLinksWinOverJSON(t *testing.T) {
+	root, configDir := setupTree(t)
+	if err := os.MkdirAll(filepath.Join(root, "themes"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "themes", "nord.toml"), []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	cfg := `
+[packages]
+official = ["git"]
+
+[[links]]
+type = "file"
+src = "themes/*"
+dst = "themes/*"
+`
+	if err := os.WriteFile(filepath.Join(root, "dot.toml"), []byte(cfg), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	legacy := `[{"type":"file","src":"themes/nord.toml","dst":"legacy.toml"}]`
+	if err := os.WriteFile(filepath.Join(root, "links.json"), []byte(legacy), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := runCLI(t, "link", "--root", root); err != nil {
+		t.Fatalf("link: %v\n%s", err, out)
+	}
+	if _, err := os.Readlink(filepath.Join(configDir, "themes", "nord.toml")); err != nil {
+		t.Fatalf("embedded link missing: %v", err)
+	}
+	if _, err := os.Lstat(filepath.Join(configDir, "legacy.toml")); !os.IsNotExist(err) {
+		t.Fatal("legacy links.json was used despite embedded links")
+	}
+}
+
+func TestSettingsLinksTOML(t *testing.T) {
+	root, configDir := setupTree(t)
+	if err := os.MkdirAll(filepath.Join(root, "nvim"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "links.toml"), []byte(`
+[[links]]
+type = "dir"
+src = "nvim"
+dst = "nvim"
+`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	cfg := "[packages]\nofficial = [\"git\"]\n[settings]\nlinks = \"links.toml\"\n"
+	if err := os.WriteFile(filepath.Join(root, "dot.toml"), []byte(cfg), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := runCLI(t, "link", "--root", root); err != nil {
+		t.Fatalf("link: %v\n%s", err, out)
+	}
+	if _, err := os.Readlink(filepath.Join(configDir, "nvim")); err != nil {
+		t.Fatalf("links.toml link missing: %v", err)
+	}
+}
+
+func TestUpdateUpdaters(t *testing.T) {
+	root, _ := setupTree(t)
+	logPath := filepath.Join(root, "updaters.log")
+	cfg := fmt.Sprintf(`
+[packages]
+official = ["git"]
+
+[updaters.second]
+run = "printf second >> %s"
+
+[updaters.first]
+run = "printf first >> %s"
+`, logPath, logPath)
+	if err := os.WriteFile(filepath.Join(root, "dot.toml"), []byte(cfg), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	args := []string{"update", "--root", root, "--distro", "arch", "--edition", "server",
+		"--no-system", "--no-aur", "--no-packages", "--no-installers", "--no-repos", "--no-build", "--no-bootstrap"}
+	if out, err := runCLI(t, args...); err != nil {
+		t.Fatalf("update: %v\n%s", err, out)
+	}
+	b, err := os.ReadFile(logPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(b) != "firstsecond" {
+		t.Fatalf("updater order = %q", b)
+	}
+}
+
+func TestUpdateMissingUpdaterWarnsAndRequiredFails(t *testing.T) {
+	root, _ := setupTree(t)
+	cfg := `
+[packages]
+official = ["git"]
+
+[updaters.optional]
+check = "command -v absent-tool"
+run = "true"
+hint = "install absent-tool"
+
+[updaters.required]
+check = "command -v absent-tool"
+run = "true"
+required = true
+`
+	if err := os.WriteFile(filepath.Join(root, "dot.toml"), []byte(cfg), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	args := []string{"update", "--root", root, "--distro", "arch", "--edition", "server",
+		"--no-system", "--no-aur", "--no-packages", "--no-installers", "--no-repos", "--no-build", "--no-bootstrap"}
+	out, err := runCLI(t, args...)
+	if err == nil {
+		t.Fatalf("expected required updater failure\n%s", out)
+	}
+	if !strings.Contains(out, "optional: missing") || !strings.Contains(out, "install absent-tool") {
+		t.Fatalf("missing optional warning:\n%s", out)
+	}
+	if !strings.Contains(out, "required updater") {
+		t.Fatalf("missing required error:\n%s", out)
+	}
+}
+
+func TestUpdateNoUpdaters(t *testing.T) {
+	root, _ := setupTree(t)
+	logPath := filepath.Join(root, "updaters.log")
+	cfg := fmt.Sprintf("[packages]\nofficial = [\"git\"]\n[updaters.one]\nrun = \"printf ran >> %s\"\n", logPath)
+	if err := os.WriteFile(filepath.Join(root, "dot.toml"), []byte(cfg), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	args := []string{"update", "--root", root, "--distro", "arch", "--edition", "server", "--no-updaters",
+		"--no-system", "--no-aur", "--no-packages", "--no-installers", "--no-repos", "--no-build", "--no-bootstrap"}
+	if out, err := runCLI(t, args...); err != nil {
+		t.Fatalf("update: %v\n%s", err, out)
+	}
+	if _, err := os.Stat(logPath); !os.IsNotExist(err) {
+		t.Fatal("--no-updaters ran an updater")
+	}
+}
+
+func TestDoctorReportsUpdatersWithoutRunningThem(t *testing.T) {
+	root, _ := setupTree(t)
+	marker := filepath.Join(root, "ran")
+	cfg := fmt.Sprintf(`
+[packages]
+official = ["git"]
+
+[updaters.missing]
+check = "command -v absent-tool"
+run = "printf ran > %s"
+hint = "install absent-tool"
+`, marker)
+	if err := os.WriteFile(filepath.Join(root, "dot.toml"), []byte(cfg), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out, err := runCLI(t, "doctor", "--root", root, "--distro", "arch", "--edition", "server")
+	if err != nil {
+		t.Fatalf("doctor: %v\n%s", err, out)
+	}
+	if !strings.Contains(out, "updaters") || !strings.Contains(out, "install absent-tool") {
+		t.Fatalf("missing updater report:\n%s", out)
+	}
+	if _, err := os.Stat(marker); !os.IsNotExist(err) {
+		t.Fatal("doctor executed the updater run command")
 	}
 }
 

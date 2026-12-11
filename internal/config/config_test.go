@@ -79,6 +79,91 @@ groups = ["missing"]
 	}
 }
 
+func TestLoadLinksAndUpdaters(t *testing.T) {
+	path := writeConfig(t, `
+[[links]]
+type = "file"
+src = "themes/*"
+dst = "themes/*"
+
+[updaters.rustup]
+check = "rustup --version"
+run = "rustup update"
+shell = "sh"
+hint = "install rustup"
+
+[updaters.cargo]
+run = "cargo install-update -a"
+required = true
+`)
+	cfg, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(cfg.Links) != 1 || cfg.Links[0].Src != "themes/*" {
+		t.Fatalf("links = %+v", cfg.Links)
+	}
+	if got := strings.Join(cfg.UpdaterNames(), ","); got != "cargo,rustup" {
+		t.Fatalf("updaters = %s", got)
+	}
+	if !cfg.Updaters["cargo"].Required {
+		t.Fatal("required flag not parsed")
+	}
+	if err := cfg.Validate(); err != nil {
+		t.Fatalf("Validate: %v", err)
+	}
+}
+
+func TestLoadLinksFile(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "links.toml")
+	if err := os.WriteFile(path, []byte(`
+[[links]]
+type = "dir"
+src = "nvim"
+dst = "nvim"
+`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	links, err := LoadLinks(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(links) != 1 || links[0].Src != "nvim" {
+		t.Fatalf("links = %+v", links)
+	}
+}
+
+func TestValidateLinksAndUpdaters(t *testing.T) {
+	cfg := &Config{
+		Links: []LinkConfig{
+			{Src: "a", Dst: "x"},
+			{Src: "b", Dst: "x"},
+			{Src: "c", Dst: "*.conf"},
+			{Src: "d", Dst: "y", Root: "nope", Type: "socket"},
+		},
+		Updaters: map[string]UpdaterConfig{
+			"broken": {Check: "true"},
+			"shell":  {Run: "true", Shell: "nope"},
+		},
+	}
+	err := cfg.Validate()
+	if err == nil {
+		t.Fatal("expected validation errors")
+	}
+	for _, want := range []string{
+		"duplicates destination",
+		"wildcard in dst but not in src",
+		`unknown root "nope"`,
+		`unknown type "socket"`,
+		`updater "broken" has no run`,
+		`updater "shell"`,
+	} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("missing %q in:\n%s", want, err)
+		}
+	}
+}
+
 func TestUnknownKeysRejected(t *testing.T) {
 	path := writeConfig(t, `
 [packages]

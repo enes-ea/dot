@@ -3,10 +3,12 @@
 package config
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 
 	"github.com/BurntSushi/toml"
 )
@@ -15,11 +17,32 @@ import (
 type Config struct {
 	Packages   PackagesConfig             `toml:"packages"`
 	Installers map[string]InstallerConfig `toml:"installers"`
+	Updaters   map[string]UpdaterConfig   `toml:"updaters"`
 	Host       map[string]HostConfig      `toml:"host"`
 	Repos      map[string]RepoConfig      `toml:"repos"`
 	Build      map[string]BuildConfig     `toml:"build"`
+	Links      []LinkConfig               `toml:"links"`
 	Update     UpdateConfig               `toml:"update"`
 	Settings   SettingsConfig             `toml:"settings"`
+}
+
+// UpdaterConfig runs a toolchain or tool update command. Check is a
+// side-effect-free availability test.
+type UpdaterConfig struct {
+	Check    string `toml:"check"`
+	Run      string `toml:"run"`
+	Shell    string `toml:"shell"`
+	Hint     string `toml:"hint"`
+	Required bool   `toml:"required"`
+}
+
+// LinkConfig is one user-facing link declaration.
+type LinkConfig struct {
+	Type string `toml:"type" json:"type"`
+	Src  string `toml:"src" json:"src"`
+	Dst  string `toml:"dst" json:"dst"`
+	Root string `toml:"root" json:"root"`
+	Glob string `toml:"glob" json:"glob"`
 }
 
 // InstallerConfig runs an official third-party installer once, when its check
@@ -115,6 +138,9 @@ func Load(path string) (*Config, error) {
 	}
 	if c.Packages.AURGroups == nil {
 		c.Packages.AURGroups = map[string][]string{}
+	}
+	if c.Updaters == nil {
+		c.Updaters = map[string]UpdaterConfig{}
 	}
 	for _, d := range []*DistroPackages{c.Packages.Arch, c.Packages.Ubuntu, c.Packages.Windows} {
 		if d != nil && d.Groups == nil {
@@ -237,6 +263,49 @@ func (c *Config) InstallerNames() []string {
 	}
 	sort.Strings(names)
 	return names
+}
+
+// UpdaterNames returns configured updater names in stable order.
+func (c *Config) UpdaterNames() []string {
+	names := make([]string, 0, len(c.Updaters))
+	for n := range c.Updaters {
+		names = append(names, n)
+	}
+	sort.Strings(names)
+	return names
+}
+
+// LoadLinks reads a standalone link manifest. TOML uses [[links]] tables;
+// JSON is the legacy array format.
+func LoadLinks(path string) ([]LinkConfig, error) {
+	switch strings.ToLower(filepath.Ext(path)) {
+	case ".json":
+		b, err := os.ReadFile(path)
+		if err != nil {
+			return nil, fmt.Errorf("read %s: %w", path, err)
+		}
+		var links []LinkConfig
+		if err := json.Unmarshal(b, &links); err != nil {
+			return nil, fmt.Errorf("parse %s: %w", path, err)
+		}
+		return links, nil
+	default:
+		var file struct {
+			Links []LinkConfig `toml:"links"`
+		}
+		md, err := toml.DecodeFile(path, &file)
+		if err != nil {
+			return nil, fmt.Errorf("read %s: %w", path, err)
+		}
+		if unknown := md.Undecoded(); len(unknown) > 0 {
+			keys := make([]string, len(unknown))
+			for i, k := range unknown {
+				keys[i] = k.String()
+			}
+			return nil, fmt.Errorf("unknown keys in %s: %v", path, keys)
+		}
+		return file.Links, nil
+	}
 }
 
 // RepoDest returns the expanded destination for a repo.

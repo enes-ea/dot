@@ -4,10 +4,12 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 
 	"github.com/enes-ea/dot/internal/config"
 	"github.com/enes-ea/dot/internal/link"
 	"github.com/enes-ea/dot/internal/system"
+	"github.com/enes-ea/dot/internal/updater"
 
 	"github.com/spf13/cobra"
 )
@@ -96,8 +98,32 @@ func newDoctorCmd(a *App) *cobra.Command {
 				}
 			}
 
+			if a.Config != nil {
+				if names := a.Config.UpdaterNames(); len(names) > 0 {
+					u.Heading("updaters")
+					um := &updater.Manager{Runner: a.Runner}
+					for _, name := range names {
+						cfg := a.Config.Updaters[name]
+						available, _ := um.Available(cmd.Context(), cfg)
+						if available {
+							ok("%s found", name)
+							continue
+						}
+						msg := name + ": missing"
+						if cfg.Hint != "" {
+							msg += " — " + cfg.Hint
+						}
+						if cfg.Required {
+							warn("%s", msg)
+						} else {
+							u.Warnf("%s", msg)
+						}
+					}
+				}
+			}
+
 			u.Heading("links")
-			entries, err := link.Load(a.LinksPath)
+			entries, err := a.linkEntries()
 			if err != nil {
 				warn("%v", err)
 			} else {
@@ -106,26 +132,25 @@ func newDoctorCmd(a *App) *cobra.Command {
 				if err != nil {
 					configDir = filepath.Join(home, ".config")
 				}
-				bad := 0
-				for _, e := range entries {
-					if e.Glob != "" {
-						continue
-					}
-					base := configDir
-					if e.Root == "home" {
-						base = home
-					}
-					target := filepath.Join(a.Root, e.Src)
-					dst := filepath.Join(base, e.Dst)
-					got, err := os.Readlink(dst)
-					if err != nil || got != target {
-						bad++
-					}
-				}
-				if bad == 0 {
-					ok("%d link(s) deployed", len(entries))
+				paths, err := link.ExpectedPaths(link.Options{
+					Root: a.Root, Home: home, Config: configDir,
+					Entries: entries, Out: a.Out, UI: a.UI,
+				})
+				if err != nil {
+					warn("%v", err)
 				} else {
-					warn("%d of %d link(s) missing or pointing elsewhere (run dot link)", bad, len(entries))
+					bad := 0
+					for _, path := range paths {
+						target, err := os.Readlink(path)
+						if err != nil || !insideRoot(a.Root, target) {
+							bad++
+						}
+					}
+					if bad == 0 {
+						ok("%d link(s) deployed", len(paths))
+					} else {
+						warn("%d of %d link(s) missing or pointing elsewhere (run dot link)", bad, len(paths))
+					}
 				}
 			}
 
@@ -136,4 +161,10 @@ func newDoctorCmd(a *App) *cobra.Command {
 			return nil
 		},
 	}
+}
+
+func insideRoot(root, path string) bool {
+	root = filepath.Clean(root)
+	path = filepath.Clean(path)
+	return path == root || strings.HasPrefix(path, root+string(filepath.Separator))
 }

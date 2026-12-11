@@ -3,6 +3,8 @@ package config
 import (
 	"fmt"
 	"strings"
+
+	"github.com/enes-ea/dot/internal/shell"
 )
 
 // Validate checks cross-references and required fields. It returns one error
@@ -45,6 +47,54 @@ func (c *Config) Validate() error {
 		}
 		if inst.Run == "" {
 			add("installer %q has no run", name)
+		}
+		if inst.Shell != "" {
+			if _, err := shell.Parse(inst.Shell); err != nil {
+				add("installer %q: %v", name, err)
+			}
+		}
+	}
+
+	for name, up := range c.Updaters {
+		if up.Run == "" {
+			add("updater %q has no run", name)
+		}
+		if up.Shell != "" {
+			if _, err := shell.Parse(up.Shell); err != nil {
+				add("updater %q: %v", name, err)
+			}
+		}
+	}
+
+	linkTargets := map[string]string{}
+	for i, l := range c.Links {
+		label := fmt.Sprintf("link %d", i+1)
+		if l.Src == "" {
+			add("%s has no src", label)
+		}
+		if l.Dst == "" {
+			add("%s has no dst", label)
+		}
+		switch l.Root {
+		case "", "config", "home":
+		default:
+			add("%s has unknown root %q (use home, config, or omit)", label, l.Root)
+		}
+		switch l.Type {
+		case "", "auto", "file", "dir":
+		default:
+			add("%s has unknown type %q (use file, dir, or auto)", label, l.Type)
+		}
+		if strings.Contains(l.Dst, "*") && !strings.Contains(l.Src, "*") {
+			add("%s has a wildcard in dst but not in src", label)
+		}
+		if l.Glob == "" && l.Dst != "" && !strings.Contains(l.Dst, "*") {
+			key := l.Root + "\x00" + l.Dst
+			if prev, ok := linkTargets[key]; ok {
+				add("%s duplicates destination %q from %s", label, l.Dst, prev)
+			} else {
+				linkTargets[key] = label
+			}
 		}
 	}
 

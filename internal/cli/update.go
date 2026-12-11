@@ -2,11 +2,13 @@ package cli
 
 import (
 	"context"
+	"fmt"
 	"os"
 
 	"github.com/enes-ea/dot/internal/build"
 	"github.com/enes-ea/dot/internal/repo"
 	"github.com/enes-ea/dot/internal/system"
+	"github.com/enes-ea/dot/internal/updater"
 
 	"github.com/spf13/cobra"
 )
@@ -17,6 +19,7 @@ func newUpdateCmd(a *App) *cobra.Command {
 		noAUR        bool
 		noPackages   bool
 		noInstallers bool
+		noUpdaters   bool
 		noRepos      bool
 		noBuild      bool
 		noBootstrap  bool
@@ -47,6 +50,7 @@ func newUpdateCmd(a *App) *cobra.Command {
 			pm := newPkgManager(a)
 			rm := &repo.Manager{Runner: a.Runner, Force: a.Force, FFOnly: true}
 			bm := &build.Manager{Runner: a.Runner, State: a.State, StatePath: a.StatePath, Force: a.Force}
+			um := &updater.Manager{Runner: a.Runner}
 
 			_, _, err = a.Config.ResolvePackagesFor(hostForConfig(), string(a.Distro), a.Edition)
 			if err != nil {
@@ -82,6 +86,37 @@ func newUpdateCmd(a *App) *cobra.Command {
 					a.Runner.Step("installers")
 					if err := a.step(&c, func() error { return a.runInstallers(ctx) }); err != nil {
 						return err
+					}
+				}
+				if !noUpdaters {
+					if names := a.Config.UpdaterNames(); len(names) > 0 {
+						a.Runner.Step("updaters")
+						for _, name := range names {
+							cfg := a.Config.Updaters[name]
+							ok, err := um.Available(ctx, cfg)
+							if err != nil {
+								return err
+							}
+							if !ok {
+								hint := ""
+								if cfg.Hint != "" {
+									hint = " — " + cfg.Hint
+								}
+								if cfg.Required {
+									err := fmt.Errorf("required updater %q is unavailable%s", name, hint)
+									if a.step(&c, func() error { return err }) != nil {
+										return err
+									}
+									continue
+								}
+								a.UI.Warnf("%s: missing%s", name, hint)
+								continue
+							}
+							err = a.step(&c, func() error { return um.Run(ctx, name, cfg) })
+							if err != nil && !a.KeepGoing {
+								return err
+							}
+						}
 					}
 				}
 				if !noRepos {
@@ -147,6 +182,7 @@ func newUpdateCmd(a *App) *cobra.Command {
 	f.BoolVar(&noAUR, "no-aur", false, "skip paru -Sua on Arch")
 	f.BoolVar(&noPackages, "no-packages", false, "skip reconciling declared packages")
 	f.BoolVar(&noInstallers, "no-installers", false, "skip third-party installers")
+	f.BoolVar(&noUpdaters, "no-updaters", false, "skip toolchain and tool updaters")
 	f.BoolVar(&noRepos, "no-repos", false, "skip repository sync")
 	f.BoolVar(&noBuild, "no-build", false, "skip builds")
 	f.BoolVar(&noBootstrap, "no-bootstrap", false, "skip vendor file bootstrap")

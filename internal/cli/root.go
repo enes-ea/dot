@@ -202,20 +202,29 @@ func (a *App) loadConfig() error {
 	}
 	a.Config = cfg
 	if cfg.Settings.Links != "" {
-		p, err := expandPath(cfg.Settings.Links)
+		p, err := a.settingPath(cfg.Settings.Links)
 		if err != nil {
 			return err
 		}
 		a.LinksPath = p
 	}
 	if cfg.Settings.StateDir != "" {
-		p, err := expandPath(cfg.Settings.StateDir)
+		p, err := a.settingPath(cfg.Settings.StateDir)
 		if err != nil {
 			return err
 		}
 		a.StatePath = filepath.Join(p, "state.json")
 	}
 	return nil
+}
+
+// settingPath expands a config path, resolving relative paths against the
+// dotfiles root.
+func (a *App) settingPath(p string) (string, error) {
+	if p != "" && !filepath.IsAbs(p) && !strings.HasPrefix(p, "~") {
+		p = filepath.Join(a.Root, p)
+	}
+	return expandPath(p)
 }
 
 func (a *App) loadState() error {
@@ -257,6 +266,10 @@ func (a *App) runLink(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	entries, err := a.linkEntries()
+	if err != nil {
+		return err
+	}
 	return a.withLock(func() error {
 		return link.Deploy(link.Options{
 			Root:      a.Root,
@@ -264,6 +277,7 @@ func (a *App) runLink(ctx context.Context) error {
 			Config:    configDir,
 			Links:     a.LinksPath,
 			Inventory: a.inventoryPath(),
+			Entries:   entries,
 			Mode:      a.LinkMode,
 			DryRun:    a.DryRun,
 			Backup:    a.Backup,
@@ -275,13 +289,48 @@ func (a *App) runLink(ctx context.Context) error {
 	})
 }
 
+// linkEntries resolves link declarations in precedence order: embedded
+// [[links]] in dot.toml, [settings] links, then legacy links.json.
+func (a *App) linkEntries() ([]link.Entry, error) {
+	if a.Config != nil && len(a.Config.Links) > 0 {
+		return toLinkEntries(a.Config.Links), nil
+	}
+	if a.Config != nil && a.Config.Settings.Links != "" {
+		cfgs, err := config.LoadLinks(a.LinksPath)
+		if err != nil {
+			return nil, err
+		}
+		return toLinkEntries(cfgs), nil
+	}
+	if _, err := os.Stat(a.LinksPath); err == nil {
+		return link.Load(a.LinksPath)
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return nil, err
+	}
+	return []link.Entry{}, nil
+}
+
+func toLinkEntries(cfgs []config.LinkConfig) []link.Entry {
+	entries := make([]link.Entry, 0, len(cfgs))
+	for _, c := range cfgs {
+		entries = append(entries, link.Entry{
+			Type: c.Type,
+			Src:  c.Src,
+			Dst:  c.Dst,
+			Root: c.Root,
+			Glob: c.Glob,
+		})
+	}
+	return entries
+}
+
 func (a *App) inventoryPath() string {
 	return filepath.Join(filepath.Dir(a.StatePath), "links.json")
 }
 
 func (a *App) configDir(home string) (string, error) {
 	if a.Config != nil && a.Config.Settings.ConfigDir != "" {
-		return expandPath(a.Config.Settings.ConfigDir)
+		return a.settingPath(a.Config.Settings.ConfigDir)
 	}
 	if dir, err := os.UserConfigDir(); err == nil {
 		return dir, nil
