@@ -70,11 +70,11 @@ func (m *Manager) Run(ctx context.Context, name string, cfg config.BuildConfig, 
 		return Result{}, fmt.Errorf("build %q has no cmd or install", name)
 	}
 	env := runner.EnvMap(cfg.Env)
-	if err := m.Runner.RunShell(ctx, dir, env, cfg.Cmd); err != nil {
+	if err := m.Runner.RunShellIn(ctx, dir, env, cfg.Shell, cfg.Cmd); err != nil {
 		return Result{Name: name, Commit: commit, Hash: hash}, err
 	}
 	if cfg.Install != "" {
-		if err := m.Runner.RunShell(ctx, dir, env, cfg.Install); err != nil {
+		if err := m.Runner.RunShellIn(ctx, dir, env, cfg.Shell, cfg.Install); err != nil {
 			return Result{Name: name, Commit: commit, Hash: hash}, err
 		}
 	}
@@ -107,6 +107,7 @@ func buildHash(cfg config.BuildConfig) string {
 	b.WriteString("cmd=" + cfg.Cmd + "\n")
 	b.WriteString("install=" + cfg.Install + "\n")
 	b.WriteString("dir=" + cfg.Dir + "\n")
+	b.WriteString("shell=" + cfg.Shell + "\n")
 	for _, k := range keys {
 		b.WriteString("env." + k + "=" + cfg.Env[k] + "\n")
 	}

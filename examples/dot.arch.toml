@@ -60,6 +60,7 @@ install = "sudo make install"
 
 [build.mangobar]
 repo = "mangobar"
+depends_on = ["mango"]
 cmd = "make"
 install = "sudo make install"
 

@@ -22,7 +22,8 @@ The names are conventions, not hard-coded. Use whatever groups fit your setup.
 A normal `dot install` resolves packages in this order:
 
 1. Base `[packages] official` and `[packages] aur`.
-2. The distro overlay: `[packages.arch]` or `[packages.ubuntu]`.
+2. The distro overlay: `[packages.arch]`, `[packages.ubuntu]`, or
+   `[packages.windows]`.
 3. The edition group named after the detected edition (`desktop` or `server`).
 4. The host overlay groups in `[host.<name>]`.
 
@@ -32,6 +33,7 @@ Groups are looked up in both the generic and distro-specific group tables:
 [packages.groups]          # generic groups for every distro
 [packages.arch.groups]     # Arch-only groups
 [packages.ubuntu.groups]   # Ubuntu-only groups
+[packages.windows.groups]  # Windows (Scoop) groups
 ```
 
 AUR packages in groups use a separate table so they are not passed to `pacman`
@@ -120,6 +122,54 @@ run = "sh ~/.files/install/tailscale.sh"
 
 Prefer official install commands and keep `check` reliable. Avoid installers
 that prompt interactively; if one does, run it manually.
+
+`shell` selects the interpreter. It defaults to `sh` on Linux and PowerShell on
+Windows:
+
+```toml
+[installers.winget-tool]
+check = "Get-Command tool"
+run = "winget install Example.Tool"
+shell = "powershell"
+```
+
+## Repository and build order
+
+Repositories and builds may declare `depends_on`. Dependencies always run
+first, and ties are ordered alphabetically for reproducibility:
+
+```toml
+[repos.lib]
+url = "https://github.com/enes-ea/lib"
+dest = "~/Code/lib"
+
+[repos.app]
+url = "https://github.com/enes-ea/app"
+dest = "~/Code/app"
+depends_on = ["lib"]
+
+[build.app]
+repo = "app"
+depends_on = ["lib"]
+cmd = "cargo build --release"
+shell = "sh"
+```
+
+`dot config check` reports unknown dependencies and cycles.
+
+## Windows packages
+
+Windows uses [Scoop](https://scoop.sh). Package names are Scoop manifests, not
+winget IDs:
+
+```toml
+[packages.windows.groups]
+tools = ["fzf", "fd", "ripgrep", "bat", "eza", "zoxide", "neovim"]
+dev = ["go", "rustup", "nodejs-lts", "uv", "python"]
+```
+
+AUR sections are ignored on Windows. See
+[`examples/dot.windows.toml`](../examples/dot.windows.toml).
 
 ## Related
 

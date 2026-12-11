@@ -15,11 +15,15 @@ func newReposCmd(a *App) *cobra.Command {
 			if err := a.loadConfig(); err != nil {
 				return err
 			}
+			names, err := a.Config.RepoOrder()
+			if err != nil {
+				return err
+			}
 			ctx := cmd.Context()
 			rm := &repo.Manager{Runner: a.Runner, Force: a.Force, FFOnly: true}
 			var c collect
 			return a.withLock(func() error {
-				for _, name := range a.Config.RepoNames() {
+				for _, name := range names {
 					cfg := a.Config.Repos[name]
 					a.UI.Infof("%s %s", a.UI.Dim("repo"), a.UI.Accent(name))
 					err := a.step(&c, func() error {

@@ -27,7 +27,7 @@ func (m *Manager) Installed(ctx context.Context, name string, cfg config.Install
 	if err := validate(name, cfg); err != nil {
 		return false, err
 	}
-	_, err := m.Runner.Output(ctx, m.Dir, "sh", "-c", cfg.Check)
+	_, err := m.Runner.OutputShell(ctx, m.Dir, cfg.Shell, cfg.Check)
 	return err == nil, nil
 }
 
@@ -46,7 +46,7 @@ func (m *Manager) Reconcile(ctx context.Context, name string, cfg config.Install
 			return Result{Name: name, Installed: true}, nil
 		}
 	}
-	if err := m.Runner.RunShell(ctx, m.Dir, nil, cfg.Run); err != nil {
+	if err := m.Runner.RunShellIn(ctx, m.Dir, nil, cfg.Shell, cfg.Run); err != nil {
 		return Result{Name: name}, err
 	}
 	return Result{Name: name, Ran: true}, nil

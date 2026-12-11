@@ -27,6 +27,7 @@ type Config struct {
 type InstallerConfig struct {
 	Check string `toml:"check"`
 	Run   string `toml:"run"`
+	Shell string `toml:"shell"`
 }
 
 // PackagesConfig declares packages and named package groups. Generic entries
@@ -38,6 +39,7 @@ type PackagesConfig struct {
 	AURGroups map[string][]string `toml:"aur_groups"`
 	Arch      *DistroPackages     `toml:"arch"`
 	Ubuntu    *DistroPackages     `toml:"ubuntu"`
+	Windows   *DistroPackages     `toml:"windows"`
 }
 
 // DistroPackages is a per-distro package overlay.
@@ -58,18 +60,21 @@ type HostConfig struct {
 
 // RepoConfig is a managed Git repository.
 type RepoConfig struct {
-	URL    string `toml:"url"`
-	Dest   string `toml:"dest"`
-	Branch string `toml:"branch"`
+	URL       string   `toml:"url"`
+	Dest      string   `toml:"dest"`
+	Branch    string   `toml:"branch"`
+	DependsOn []string `toml:"depends_on"`
 }
 
 // BuildConfig describes how to build and install one repository.
 type BuildConfig struct {
-	Repo    string            `toml:"repo"`
-	Dir     string            `toml:"dir"`
-	Cmd     string            `toml:"cmd"`
-	Install string            `toml:"install"`
-	Env     map[string]string `toml:"env"`
+	Repo      string            `toml:"repo"`
+	Dir       string            `toml:"dir"`
+	Cmd       string            `toml:"cmd"`
+	Install   string            `toml:"install"`
+	Shell     string            `toml:"shell"`
+	Env       map[string]string `toml:"env"`
+	DependsOn []string          `toml:"depends_on"`
 }
 
 // UpdateConfig controls the update pipeline. Nil booleans mean enabled.
@@ -84,6 +89,7 @@ type SettingsConfig struct {
 	Links     string `toml:"links"`
 	StateDir  string `toml:"state_dir"`
 	Bootstrap string `toml:"bootstrap"`
+	ConfigDir string `toml:"config_dir"`
 }
 
 func (u UpdateConfig) SystemEnabled() bool    { return u.System == nil || *u.System }
@@ -110,7 +116,7 @@ func Load(path string) (*Config, error) {
 	if c.Packages.AURGroups == nil {
 		c.Packages.AURGroups = map[string][]string{}
 	}
-	for _, d := range []*DistroPackages{c.Packages.Arch, c.Packages.Ubuntu} {
+	for _, d := range []*DistroPackages{c.Packages.Arch, c.Packages.Ubuntu, c.Packages.Windows} {
 		if d != nil && d.Groups == nil {
 			d.Groups = map[string][]string{}
 		}
@@ -173,9 +179,9 @@ func (c *Config) ResolvePackagesFor(host, distro, edition string) (official, aur
 		}
 	}
 
-	// AUR only exists on Arch. Silently drop it on Ubuntu so a shared config
-	// stays valid.
-	if distro == "ubuntu" {
+	// AUR only exists on Arch. Silently drop it on Ubuntu and Windows so a
+	// shared config stays valid.
+	if distro == "ubuntu" || distro == "windows" {
 		aur = nil
 	}
 	return unique(official), unique(aur), nil
@@ -197,7 +203,7 @@ func (c *Config) ExpandGroups(groups []string, distros ...string) (official, aur
 		official = append(official, gOfficial...)
 		aur = append(aur, gAUR...)
 	}
-	if distro == "ubuntu" {
+	if distro == "ubuntu" || distro == "windows" {
 		aur = nil
 	}
 	return unique(official), unique(aur), nil
@@ -244,6 +250,8 @@ func (c *Config) distroPackages(distro string) *DistroPackages {
 		return c.Packages.Arch
 	case "ubuntu":
 		return c.Packages.Ubuntu
+	case "windows":
+		return c.Packages.Windows
 	default:
 		return nil
 	}

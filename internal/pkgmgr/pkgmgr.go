@@ -4,7 +4,6 @@ package pkgmgr
 import (
 	"context"
 	"fmt"
-	"os"
 	"os/exec"
 	"sort"
 	"strings"
@@ -32,6 +31,8 @@ func (m *Manager) NativeName() string {
 		return "pacman"
 	case system.Ubuntu:
 		return "apt"
+	case system.Windows:
+		return "scoop"
 	default:
 		return string(m.Distro)
 	}
@@ -44,6 +45,8 @@ func (m *Manager) Installed(ctx context.Context) (map[string]struct{}, error) {
 		return m.pacmanInstalled(ctx)
 	case system.Ubuntu:
 		return m.aptInstalled(ctx)
+	case system.Windows:
+		return m.scoopInstalled(ctx)
 	default:
 		return nil, fmt.Errorf("unsupported distro %q", m.Distro)
 	}
@@ -84,6 +87,9 @@ func (m *Manager) Install(ctx context.Context, packages []string) error {
 		}
 		args = append(args, packages...)
 		return m.runAsRoot(ctx, aptEnv(m.Yes), "apt-get", args...)
+	case system.Windows:
+		args := append([]string{"install"}, packages...)
+		return m.Runner.Command(ctx, "scoop", args...)
 	default:
 		return fmt.Errorf("unsupported distro %q", m.Distro)
 	}
@@ -100,7 +106,7 @@ func (m *Manager) InstallAUR(ctx context.Context, packages []string) error {
 	if _, err := exec.LookPath("paru"); err != nil {
 		return fmt.Errorf("aur packages requested but paru is not installed: %v", packages)
 	}
-	if os.Geteuid() == 0 {
+	if system.IsRoot() {
 		return fmt.Errorf("paru must not run as root")
 	}
 	args := []string{"-S", "--needed"}
@@ -129,6 +135,8 @@ func (m *Manager) UpdateSystem(ctx context.Context) error {
 			args = append(args, "-y")
 		}
 		return m.runAsRoot(ctx, aptEnv(m.Yes), "apt-get", args...)
+	case system.Windows:
+		return m.Runner.Command(ctx, "scoop", "update", "--all")
 	default:
 		return fmt.Errorf("unsupported distro %q", m.Distro)
 	}
@@ -142,7 +150,7 @@ func (m *Manager) UpdateAUR(ctx context.Context) error {
 	if _, err := exec.LookPath("paru"); err != nil {
 		return fmt.Errorf("paru is not installed")
 	}
-	if os.Geteuid() == 0 {
+	if system.IsRoot() {
 		return fmt.Errorf("paru must not run as root")
 	}
 	args := []string{"-Sua"}
@@ -186,8 +194,24 @@ func (m *Manager) aptInstalled(ctx context.Context) (map[string]struct{}, error)
 	return set, nil
 }
 
+func (m *Manager) scoopInstalled(ctx context.Context) (map[string]struct{}, error) {
+	out, err := m.Runner.Output(ctx, "", "scoop", "list")
+	if err != nil {
+		return nil, fmt.Errorf("query installed packages: %w", err)
+	}
+	set := map[string]struct{}{}
+	for _, line := range splitLines(out) {
+		fields := strings.Fields(line)
+		if len(fields) == 0 || strings.EqualFold(fields[0], "Name") {
+			continue
+		}
+		set[fields[0]] = struct{}{}
+	}
+	return set, nil
+}
+
 func (m *Manager) runAsRoot(ctx context.Context, env []string, name string, args ...string) error {
-	if os.Geteuid() == 0 {
+	if system.IsRoot() {
 		return m.Runner.Run(ctx, "", env, name, args...)
 	}
 	if _, err := exec.LookPath("sudo"); err != nil {

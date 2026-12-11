@@ -10,7 +10,7 @@ import (
 
 func main() {
 	if err := cli.Execute(); err != nil {
-		if !errors.Is(err, cli.ErrInterrupted) {
+		if !errors.Is(err, cli.ErrInterrupted) && !errors.Is(err, cli.ErrDrift) {
 			ui.New(os.Stderr).Errorf("dot: %v", err)
 		}
 		os.Exit(1)

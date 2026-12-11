@@ -13,8 +13,9 @@ import (
 type Distro string
 
 const (
-	Arch   Distro = "arch"
-	Ubuntu Distro = "ubuntu"
+	Arch    Distro = "arch"
+	Ubuntu  Distro = "ubuntu"
+	Windows Distro = "windows"
 )
 
 // Edition is the installed variant of a distribution.
@@ -30,8 +31,10 @@ func ParseDistro(s string) (Distro, error) {
 		return Arch, nil
 	case "ubuntu":
 		return Ubuntu, nil
+	case "windows", "win":
+		return Windows, nil
 	default:
-		return "", fmt.Errorf("unsupported distro %q (supported: arch, ubuntu)", s)
+		return "", fmt.Errorf("unsupported distro %q (supported: arch, ubuntu, windows)", s)
 	}
 }
 
@@ -49,8 +52,11 @@ func ParseEdition(s string) (string, error) {
 	}
 }
 
-// DetectDistro reads /etc/os-release.
+// DetectDistro reads /etc/os-release on Linux, or returns Windows on Windows.
 func DetectDistro() (Distro, error) {
+	if IsWindows() {
+		return Windows, nil
+	}
 	data, err := os.ReadFile("/etc/os-release")
 	if err != nil {
 		return "", fmt.Errorf("read /etc/os-release: %w", err)
@@ -90,6 +96,9 @@ func DistroFromOSRelease(data []byte) (Distro, error) {
 
 // DetectEdition guesses desktop versus server. Empty means unknown.
 func DetectEdition() string {
+	if IsWindows() {
+		return EditionDesktop
+	}
 	if out, err := exec.Command("systemctl", "get-default").Output(); err == nil {
 		switch strings.TrimSpace(string(out)) {
 		case "graphical.target":

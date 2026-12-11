@@ -11,6 +11,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/enes-ea/dot/internal/shell"
 	"github.com/enes-ea/dot/internal/ui"
 )
 
@@ -23,6 +24,7 @@ type Runner struct {
 	Log     io.Writer
 	Stdin   io.Reader
 	UI      *ui.UI
+	Shell   shell.Shell
 }
 
 // New returns a runner writing to out.
@@ -94,12 +96,43 @@ func (r *Runner) Output(ctx context.Context, dir string, name string, args ...st
 	return buf.String(), nil
 }
 
-// RunShell runs a shell snippet with sh -c.
+// RunShell runs a shell snippet with the platform default shell.
 func (r *Runner) RunShell(ctx context.Context, dir string, env []string, script string) error {
+	return r.RunShellIn(ctx, dir, env, "", script)
+}
+
+// RunShellIn runs a shell snippet with the named shell. An empty name uses the
+// runner default (or the platform default).
+func (r *Runner) RunShellIn(ctx context.Context, dir string, env []string, shellName, script string) error {
 	if strings.TrimSpace(script) == "" {
 		return nil
 	}
-	return r.Run(ctx, dir, env, "sh", "-c", script)
+	sh, err := r.shell(shellName)
+	if err != nil {
+		return err
+	}
+	argv := sh.Command(script)
+	return r.Run(ctx, dir, env, argv[0], argv[1:]...)
+}
+
+// OutputShell runs a shell snippet and returns its combined output.
+func (r *Runner) OutputShell(ctx context.Context, dir, shellName, script string) (string, error) {
+	sh, err := r.shell(shellName)
+	if err != nil {
+		return "", err
+	}
+	argv := sh.Command(script)
+	return r.Output(ctx, dir, argv[0], argv[1:]...)
+}
+
+func (r *Runner) shell(name string) (shell.Shell, error) {
+	if name != "" {
+		return shell.Parse(name)
+	}
+	if r.Shell.Name != "" {
+		return r.Shell, nil
+	}
+	return shell.Default(), nil
 }
 
 // ShellQuote renders a command line for humans.

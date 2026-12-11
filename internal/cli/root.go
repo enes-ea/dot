@@ -10,7 +10,6 @@ import (
 	"os/signal"
 	"path/filepath"
 	"strings"
-	"syscall"
 	"time"
 
 	"github.com/enes-ea/dot/internal/config"
@@ -28,6 +27,10 @@ import (
 // ErrInterrupted is returned when the user cancels a run.
 var ErrInterrupted = errors.New("interrupted")
 
+// ErrDrift is returned by status --exit-code when drift is detected. It is
+// silent: the command has already printed the details.
+var ErrDrift = errors.New("drift detected")
+
 // App holds shared command state.
 type App struct {
 	Root       string
@@ -42,6 +45,7 @@ type App struct {
 	KeepGoing bool
 	Backup    bool
 	NoColor   bool
+	LinkMode  string
 
 	DistroFlag  string
 	EditionFlag string
@@ -59,7 +63,7 @@ type App struct {
 
 // Execute builds and runs the root command.
 func Execute() error {
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	ctx, stop := signal.NotifyContext(context.Background(), interruptSignals()...)
 	defer stop()
 
 	app := &App{Out: os.Stdout}
@@ -99,20 +103,23 @@ func newRoot(a *App) *cobra.Command {
 	pf.BoolVar(&a.KeepGoing, "keep-going", false, "continue after a failure and report at the end")
 	pf.BoolVar(&a.Backup, "backup", false, "move existing link targets into .backups/")
 	pf.BoolVar(&a.NoColor, "no-color", false, "disable colored output")
-	pf.StringVar(&a.DistroFlag, "distro", "", "override distro detection (arch, ubuntu)")
+	pf.StringVar(&a.LinkMode, "link-mode", "auto", "link strategy: auto, symlink, or copy")
+	pf.StringVar(&a.DistroFlag, "distro", "", "override distro detection (arch, ubuntu, windows)")
 	pf.StringVar(&a.EditionFlag, "edition", "", "override edition detection (desktop, server)")
 
-	_ = root.RegisterFlagCompletionFunc("distro", cobra.FixedCompletions([]string{"arch", "ubuntu"}, cobra.ShellCompDirectiveNoFileComp))
+	_ = root.RegisterFlagCompletionFunc("distro", cobra.FixedCompletions([]string{"arch", "ubuntu", "windows"}, cobra.ShellCompDirectiveNoFileComp))
 	_ = root.RegisterFlagCompletionFunc("edition", cobra.FixedCompletions([]string{"desktop", "server"}, cobra.ShellCompDirectiveNoFileComp))
 
 	root.AddCommand(
 		newLinkCmd(a),
+		newPruneCmd(a),
 		newInstallCmd(a),
 		newReposCmd(a),
 		newBuildCmd(a),
 		newUpdateCmd(a),
 		newStatusCmd(a),
 		newDoctorCmd(a),
+		newConfigCmd(a),
 		newVersionCmd(a),
 	)
 	root.CompletionOptions.DisableDefaultCmd = true
@@ -189,7 +196,7 @@ func (a *App) loadConfig() error {
 	cfg, err := config.Load(a.ConfigPath)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
-			return fmt.Errorf("config not found: %s (create dot.toml or pass --config)", a.ConfigPath)
+			return fmt.Errorf("config not found: %s (create dot.toml or pass --config): %w", a.ConfigPath, err)
 		}
 		return err
 	}
@@ -243,20 +250,43 @@ func (a *App) runLink(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	if err := a.loadConfig(); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	configDir, err := a.configDir(home)
+	if err != nil {
+		return err
+	}
 	return a.withLock(func() error {
 		return link.Deploy(link.Options{
-			Root:     a.Root,
-			Home:     home,
-			Config:   filepath.Join(home, ".config"),
-			Links:    a.LinksPath,
-			DryRun:   a.DryRun,
-			Backup:   a.Backup,
-			Out:      a.Out,
-			UI:       a.UI,
-			Hostname: hostname(),
-			Profile:  os.Getenv("DOT_PROFILE"),
+			Root:      a.Root,
+			Home:      home,
+			Config:    configDir,
+			Links:     a.LinksPath,
+			Inventory: a.inventoryPath(),
+			Mode:      a.LinkMode,
+			DryRun:    a.DryRun,
+			Backup:    a.Backup,
+			Out:       a.Out,
+			UI:        a.UI,
+			Hostname:  hostname(),
+			Profile:   os.Getenv("DOT_PROFILE"),
 		})
 	})
+}
+
+func (a *App) inventoryPath() string {
+	return filepath.Join(filepath.Dir(a.StatePath), "links.json")
+}
+
+func (a *App) configDir(home string) (string, error) {
+	if a.Config != nil && a.Config.Settings.ConfigDir != "" {
+		return expandPath(a.Config.Settings.ConfigDir)
+	}
+	if dir, err := os.UserConfigDir(); err == nil {
+		return dir, nil
+	}
+	return filepath.Join(home, ".config"), nil
 }
 
 func hostname() string {

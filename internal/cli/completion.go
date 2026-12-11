@@ -5,6 +5,8 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
+	"strings"
 
 	"github.com/spf13/cobra"
 )
@@ -43,6 +45,9 @@ Examples:
 			shell := detectShell()
 			if len(args) > 0 {
 				shell = args[0]
+			}
+			if shell == "powershell" {
+				return installPowerShell(root, a)
 			}
 			path, err := completionPath(shell)
 			if err != nil {
@@ -97,6 +102,8 @@ func completionPath(shell string) (string, error) {
 		return filepath.Join(home, ".local", "share", "bash-completion", "completions", "dot"), nil
 	case "zsh":
 		return filepath.Join(home, ".local", "share", "zsh", "site-functions", "_dot"), nil
+	case "powershell":
+		return filepath.Join(home, "Documents", "PowerShell", "completions", "dot.ps1"), nil
 	default:
 		return "", fmt.Errorf("automatic install is not supported for %q; use `dot completion %s` and source it", shell, shell)
 	}
@@ -108,6 +115,9 @@ func detectShell() string {
 	case "bash", "zsh", "fish", "pwsh", "powershell":
 		return shell
 	default:
+		if runtime.GOOS == "windows" {
+			return "powershell"
+		}
 		return "fish"
 	}
 }
@@ -120,4 +130,65 @@ func prettyPath(path string) string {
 		}
 	}
 	return path
+}
+
+// installPowerShell writes the completion script and ensures the user's
+// PowerShell profile dot-sources it. The profile edit is idempotent.
+func installPowerShell(root *cobra.Command, a *App) error {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return err
+	}
+	script, err := completionPath("powershell")
+	if err != nil {
+		return err
+	}
+	profile := filepath.Join(home, ".config", "powershell", "profile.ps1")
+	if runtime.GOOS == "windows" {
+		profile = filepath.Join(home, "Documents", "PowerShell", "profile.ps1")
+	}
+	line := fmt.Sprintf(". %s", psQuote(script))
+	if a.DryRun {
+		a.UI.Infof("would write powershell completion to %s", prettyPath(script))
+		a.UI.Infof("would ensure %s sources it", prettyPath(profile))
+		return nil
+	}
+	if err := os.MkdirAll(filepath.Dir(script), 0o755); err != nil {
+		return err
+	}
+	f, err := os.Create(script)
+	if err != nil {
+		return err
+	}
+	if err := writeCompletion(root, "powershell", f); err != nil {
+		f.Close()
+		return err
+	}
+	if err := f.Close(); err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(profile), 0o755); err != nil {
+		return err
+	}
+	existing, err := os.ReadFile(profile)
+	if err != nil && !os.IsNotExist(err) {
+		return err
+	}
+	if !strings.Contains(string(existing), line) {
+		body := string(existing)
+		if body != "" && !strings.HasSuffix(body, "\n") {
+			body += "\n"
+		}
+		body += "\n# dot completion\n" + line + "\n"
+		if err := os.WriteFile(profile, []byte(body), 0o644); err != nil {
+			return err
+		}
+	}
+	a.UI.OKf("installed powershell completion → %s", prettyPath(script))
+	a.UI.Infof("profile sources it: %s", prettyPath(profile))
+	return nil
+}
+
+func psQuote(s string) string {
+	return "'" + strings.ReplaceAll(s, "'", "''") + "'"
 }

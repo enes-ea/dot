@@ -34,3 +34,20 @@ jobs:
 
       - name: Smoke test
         run: ./bin/dot version
+
+  windows:
+    name: Build for Windows
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Build
+        run: go build ./...
+
+      - name: Smoke test
+        run: go run ./cmd/dot version

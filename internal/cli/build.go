@@ -62,15 +62,43 @@ func newBuildCmd(a *App) *cobra.Command {
 }
 
 func (a *App) selectBuilds(args []string) ([]string, error) {
+	order, err := a.Config.BuildOrder()
+	if err != nil {
+		return nil, err
+	}
 	if len(args) == 0 {
-		return a.Config.BuildNames(), nil
+		return order, nil
+	}
+	selected := make(map[string]struct{}, len(args))
+	var add func(name string) error
+	add = func(name string) error {
+		cfg, ok := a.Config.Build[name]
+		if !ok {
+			return fmt.Errorf("unknown build %q", name)
+		}
+		if _, seen := selected[name]; seen {
+			return nil
+		}
+		selected[name] = struct{}{}
+		for _, dep := range cfg.DependsOn {
+			if err := add(dep); err != nil {
+				return err
+			}
+		}
+		return nil
 	}
 	for _, name := range args {
-		if _, ok := a.Config.Build[name]; !ok {
-			return nil, fmt.Errorf("unknown build %q", name)
+		if err := add(name); err != nil {
+			return nil, err
 		}
 	}
-	return args, nil
+	out := make([]string, 0, len(selected))
+	for _, name := range order {
+		if _, ok := selected[name]; ok {
+			out = append(out, name)
+		}
+	}
+	return out, nil
 }
 
 func nameKey(name, repo string) string {

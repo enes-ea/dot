@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/enes-ea/dot/actions/workflows/ci.yml/badge.svg)](https://github.com/enes-ea/dot/actions/workflows/ci.yml)
 
-A small bootstrapping and maintenance tool for Linux dotfiles.
+A small bootstrapping and maintenance tool for Linux and Windows dotfiles.
 
 It keeps a machine converged to a declarative manifest: symlinked configs,
 installed packages, managed Git repositories, builds, installers, and vendor
@@ -14,6 +14,7 @@ Supported platforms:
 |----------|-----------------|-------|----------|
 | Arch Linux | `pacman` | `paru` (AUR) | any |
 | Ubuntu 24.04+ | `apt` | installers | `desktop`, `server` |
+| Windows | `scoop` | installers | terminal tools only |
 
 Snap and Flatpak are intentionally not supported.
 
@@ -25,15 +26,23 @@ This is a rewrite of the Bash `bin/dot` / `bin/dot-bootstrap` scripts in the
 ```text
 dot                     Link configs (same as `dot link`)
 dot link                Link links.json entries and host profiles
+dot prune               Remove deployed links no longer in links.json
 dot install             Install missing native, AUR, and installer packages
 dot repos               Clone missing repos and fast-forward managed ones
 dot build [name...]     Build/install repos whose commit or build changed
 dot update              System update, packages, installers, repos, builds
 dot status              Show platform, packages, installers, and stale builds
+dot config check        Validate dot.toml cross-references
 dot doctor              Check dependencies, config, and deployed links
 dot completion          Generate or install shell completion
 dot version             Print version information
 ```
+
+`dot build <name>` also runs that build's `depends_on` builds first.
+
+`dot status --json` prints machine-readable state, and
+`dot status --exit-code` exits 1 when packages, installers, repositories, or
+builds are out of date. Combine them for scripted drift checks.
 
 Package groups can be installed selectively:
 
@@ -55,8 +64,9 @@ Global flags:
 | `--root` | Dotfiles root (default `$DOTFILES_DIR` or `~/.files`) |
 | `--config` | Manifest path (default `<root>/dot.toml`) |
 | `--links` | Link manifest (default `<root>/links.json`) |
-| `--distro` | Override detection (`arch`, `ubuntu`) |
+| `--distro` | Override detection (`arch`, `ubuntu`, `windows`) |
 | `--edition` | Override detection (`desktop`, `server`) |
+| `--link-mode` | Link strategy: `auto`, `symlink`, or `copy` |
 | `--dry-run` | Print the plan without changing anything |
 | `--yes` / `-y` | Non-interactive package manager mode |
 | `--force` / `-f` | Rebuild even when cached; rerun installers; sync dirty repos |
@@ -75,18 +85,37 @@ styling entirely.
 ## Platform detection
 
 `dot` reads `/etc/os-release` and selects `pacman` for Arch or `apt` for
-Ubuntu/Debian-family systems. The desktop/server edition is detected from the
-systemd default target, the graphical session, or Ubuntu metapackages.
+Ubuntu/Debian-family systems. On Windows it selects `scoop`. The desktop/server
+edition is detected from the systemd default target, the graphical session, or
+Ubuntu metapackages.
 
 Override either value when detection is wrong:
 
 ```bash
 dot status --distro ubuntu --edition server
+dot status --distro windows
 dot update --distro arch
 ```
 
-On Ubuntu, AUR packages are ignored automatically so a shared manifest stays
-valid.
+On Ubuntu and Windows, AUR packages are ignored automatically so a shared
+manifest stays valid.
+
+### Windows
+
+Native Windows support is terminal-only:
+
+- Packages come from [Scoop](https://scoop.sh) (`scoop`).
+- `dot link` uses directory junctions and file hard links by default, which do
+  not require Developer Mode or elevation. `--link-mode copy` copies instead,
+  and `--link-mode symlink` uses true symlinks.
+- Installers and builds use PowerShell by default. Set `shell = "cmd"`,
+  `shell = "sh"`, or another shell per installer/build.
+- `dot completion install powershell` writes the script and dot-sources it
+  from the user profile.
+- Repositories, builds, state, logs, locking, and completion are supported.
+- There is no AUR, systemd, pacman, or apt support.
+
+See [`examples/dot.windows.toml`](examples/dot.windows.toml).
 
 ## Install
 
@@ -101,7 +130,8 @@ Or directly:
 go build -trimpath -o bin/dot ./cmd/dot
 ```
 
-Prebuilt release binaries are published for `linux/amd64` and `linux/arm64`:
+Prebuilt release binaries are published for `linux/amd64`, `linux/arm64`,
+`windows/amd64`, and `windows/arm64`:
 
 ```bash
 curl -fLO https://github.com/enes-ea/dot/releases/latest/download/dot_linux_amd64
@@ -119,6 +149,7 @@ Install completion into the standard per-user directory:
 dot completion install fish   # ~/.config/fish/completions/dot.fish
 dot completion install bash   # ~/.local/share/bash-completion/completions/dot
 dot completion install zsh    # ~/.local/share/zsh/site-functions/_dot
+dot completion install powershell  # script + profile dot-source
 dot completion install        # detect from $SHELL
 ```
 
@@ -139,11 +170,13 @@ Copy one of the platform examples to the dotfiles root as `dot.toml`:
 - [`examples/dot.arch.toml`](examples/dot.arch.toml)
 - [`examples/dot.ubuntu-desktop.toml`](examples/dot.ubuntu-desktop.toml)
 - [`examples/dot.ubuntu-server.toml`](examples/dot.ubuntu-server.toml)
+- [`examples/dot.windows.toml`](examples/dot.windows.toml)
 
 Package resolution order:
 
 1. Base `[packages]` entries.
-2. The selected distro overlay (`[packages.arch]` or `[packages.ubuntu]`).
+2. The selected distro overlay (`[packages.arch]`, `[packages.ubuntu]`, or
+   `[packages.windows]`).
 3. A group named after the edition (`desktop` or `server`) when present.
 4. The host overlay (`[host.<name>]`, selected by `DOT_PROFILE` or hostname).
 
@@ -180,10 +213,22 @@ url = "https://github.com/enes-ea/mango"
 dest = "~/Code/mango"
 branch = "main"
 
+[repos.mangobar]
+url = "https://github.com/enes-ea/mangobar"
+dest = "~/Code/mangobar"
+branch = "main"
+
 [build.mango]
 repo = "mango"
 cmd = "make"
 install = "sudo make install"
+
+[build.mangobar]
+repo = "mangobar"
+depends_on = ["mango"]
+cmd = "make"
+install = "sudo make install"
+shell = "sh"
 
 [update]
 system = true
@@ -200,6 +245,11 @@ Notes:
 - A group referenced by a host must exist in the generic or distro groups.
 - Package names differ between distributions; put distro-specific names in the
   matching overlay rather than the generic list.
+- `depends_on` on repos or builds controls order; cycles and unknown names are
+  reported by `dot config check`.
+- Installers and builds accept `shell = "sh" | "bash" | "zsh" | "powershell" |
+  "pwsh" | "cmd"`. The platform default is `sh` on Linux and PowerShell on
+  Windows.
 
 ### Paths and settings
 
@@ -217,20 +267,22 @@ Defaults are `<root>/links.json`, `<root>/.dot`, and
 
 `dot update` runs, in order:
 
-1. Native system upgrade: `pacman -Syu`, or `apt-get update && apt-get upgrade`.
+1. Native system upgrade: `pacman -Syu`, `apt-get update && apt-get upgrade`,
+   or `scoop update --all`.
 2. AUR upgrade with `paru -Sua` on Arch.
 3. Install missing declared packages.
 4. Reconcile third-party installers whose check fails.
-5. Clone/fetch/fast-forward managed repositories.
+5. Clone/fetch/fast-forward managed repositories in `depends_on` order.
 6. Rebuild repositories whose commit or build definition changed.
 7. Run the vendor bootstrap script.
 
 Use the `--no-*` flags or the `[update]` section to skip stages.
 
-Package commands use `sudo` when not running as root. `--yes` adds
+Package commands use `sudo` when not running as root on Linux. `--yes` adds
 `--noconfirm` for pacman/paru, `-y` for apt, and
 `DEBIAN_FRONTEND=noninteractive` for apt. `apt-get update` is run
-automatically before installs and upgrades.
+automatically before installs and upgrades. On Windows, Scoop installs
+user-level packages and no elevation is used.
 
 ## Installers
 
@@ -261,10 +313,12 @@ install command, directory, env) are unchanged. Use `--force` to rebuild.
 - `--dry-run` prints the full plan before anything changes.
 - Link targets are backed up only with `--backup`; otherwise they are replaced,
   matching the previous behavior.
+- `dot prune` only removes symlinks recorded in `.dot/links.json` that point
+  back inside the dotfiles root.
 - The recursive-symlink guard from the Bash deployer is preserved.
 - Repositories with uncommitted changes are not pulled unless `--force`.
-- Package operations shell out to `pacman`/`paru` or `apt`; `libalpm` and
-  `apt` libraries are not reimplemented.
+- Package operations shell out to `pacman`/`paru`, `apt`, or `scoop`; no
+  package manager libraries are reimplemented.
 
 ## Ubuntu caveat
 

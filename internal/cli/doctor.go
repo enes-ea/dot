@@ -38,8 +38,11 @@ func newDoctorCmd(a *App) *cobra.Command {
 			}
 
 			native := "pacman"
-			if a.Distro == system.Ubuntu {
+			switch a.Distro {
+			case system.Ubuntu:
 				native = "apt-get"
+			case system.Windows:
+				native = "scoop"
 			}
 			for _, bin := range []string{native, "git"} {
 				if _, err := exec.LookPath(bin); err != nil {
@@ -55,7 +58,7 @@ func newDoctorCmd(a *App) *cobra.Command {
 					ok("dpkg-query found")
 				}
 			}
-			if os.Geteuid() != 0 {
+			if a.Distro != system.Windows && !system.IsRoot() {
 				if _, err := exec.LookPath("sudo"); err != nil {
 					warn("sudo not found (needed for package operations)")
 				}
@@ -99,12 +102,16 @@ func newDoctorCmd(a *App) *cobra.Command {
 				warn("%v", err)
 			} else {
 				home, _ := os.UserHomeDir()
+				configDir, err := a.configDir(home)
+				if err != nil {
+					configDir = filepath.Join(home, ".config")
+				}
 				bad := 0
 				for _, e := range entries {
 					if e.Glob != "" {
 						continue
 					}
-					base := filepath.Join(home, ".config")
+					base := configDir
 					if e.Root == "home" {
 						base = home
 					}

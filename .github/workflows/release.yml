@@ -10,12 +10,16 @@ permissions:
 
 jobs:
   build:
-    name: Build linux/${{ matrix.goarch }}
+    name: Build ${{ matrix.goos }}/${{ matrix.goarch }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        goarch: [amd64, arm64]
+        include:
+          - { goos: linux, goarch: amd64 }
+          - { goos: linux, goarch: arm64 }
+          - { goos: windows, goarch: amd64 }
+          - { goos: windows, goarch: arm64 }
     steps:
       - uses: actions/checkout@v4
 
@@ -27,26 +31,28 @@ jobs:
       - name: Build
         env:
           CGO_ENABLED: "0"
-          GOOS: linux
+          GOOS: ${{ matrix.goos }}
           GOARCH: ${{ matrix.goarch }}
           VERSION: ${{ github.ref_name }}
           COMMIT: ${{ github.sha }}
         run: |
           commit="${COMMIT:0:7}"
           date="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          ext=""
+          if [ "${GOOS}" = "windows" ]; then ext=".exe"; fi
           mkdir -p dist
           go build -trimpath \
             -ldflags "-s -w \
               -X github.com/enes-ea/dot/internal/version.Version=${VERSION} \
               -X github.com/enes-ea/dot/internal/version.Commit=${commit} \
               -X github.com/enes-ea/dot/internal/version.Date=${date}" \
-            -o "dist/dot_linux_${GOARCH}" ./cmd/dot
+            -o "dist/dot_${GOOS}_${GOARCH}${ext}" ./cmd/dot
 
       - name: Upload binary
         uses: actions/upload-artifact@v4
         with:
-          name: dot-linux-${{ matrix.goarch }}
-          path: dist/dot_linux_${{ matrix.goarch }}
+          name: dot-${{ matrix.goos }}-${{ matrix.goarch }}
+          path: dist/dot_${{ matrix.goos }}_${{ matrix.goarch }}*
           if-no-files-found: error
 
   release:
@@ -65,7 +71,7 @@ jobs:
         run: |
           chmod +x dist/dot_linux_*
           cd dist
-          sha256sum dot_linux_* > SHA256SUMS
+          sha256sum dot_linux_* dot_windows_*.exe > SHA256SUMS
 
       - name: Create release
         env:

@@ -82,6 +82,26 @@ func TestAptInstallUsesNonInteractiveSudo(t *testing.T) {
 	}
 }
 
+func TestScoopInstalledAndInstall(t *testing.T) {
+	fakeBin(t, map[string]string{
+		"scoop": "#!/bin/sh\nprintf 'Name Version Source Updated Info\\n---- ------- ------ ------- ----\\nfish 3.7.1 main 2024-01-01\\ngit 2.45.1 main 2024-01-01\\n'\n",
+	})
+	m := New(system.Windows, &runner.Runner{Out: io.Discard}, false)
+	installed, err := m.Installed(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := installed["fish"]; !ok {
+		t.Fatalf("fish not reported installed: %v", installed)
+	}
+	if _, ok := installed["Name"]; ok {
+		t.Fatal("header parsed as a package")
+	}
+	if m.NativeName() != "scoop" {
+		t.Fatalf("NativeName = %s", m.NativeName())
+	}
+}
+
 func TestAURRejectedOnUbuntu(t *testing.T) {
 	m := New(system.Ubuntu, &runner.Runner{Out: io.Discard}, false)
 	if err := m.InstallAUR(context.Background(), []string{"mango"}); err == nil {

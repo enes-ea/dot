@@ -1,0 +1,55 @@
+# Windows example (native PowerShell). Copy to the dotfiles root as dot.toml.
+#
+# Windows support is terminal-only: repositories, builds, links, installers,
+# and packages via Scoop. There is no AUR, systemd, pacman, or apt.
+#
+# Install Scoop first (user-level, no admin):
+#   irm get.scoop.sh | iex
+#
+# Install only one scope:
+#   dot install --only tools
+#   dot install --only dev
+
+[packages]
+official = ["git"]
+
+[packages.windows.groups]
+deps = [
+  "7zip", "unzip", "jq",
+]
+tools = [
+  "fzf", "fd", "ripgrep", "bat", "eza", "zoxide", "neovim", "delta",
+  "starship", "btop", "yazi", "gh", "less", "sudo",
+]
+dev = [
+  "go", "rustup", "nodejs-lts", "uv", "python",
+]
+
+[host.windows]
+groups = ["deps", "tools", "dev"]
+
+# Repositories and builds use the same schema as Linux. Builds may set
+# shell = "powershell" or shell = "cmd" to pick the interpreter.
+[repos.example]
+url = "https://github.com/enes-ea/example"
+dest = "~/Code/example"
+branch = "main"
+
+[build.example]
+repo = "example"
+cmd = "make build"
+shell = "sh"
+
+[installers.ripgrep]
+check = "Get-Command rg"
+run = "scoop install ripgrep"
+shell = "powershell"
+
+[update]
+system = true
+aur = false
+bootstrap = false
+
+[settings]
+# Defaults to %APPDATA%\dot. Uncomment to keep state with the dotfiles.
+# state_dir = "~/.files/.dot"

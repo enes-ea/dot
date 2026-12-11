@@ -36,11 +36,19 @@ func newUpdateCmd(a *App) *cobra.Command {
 				return err
 			}
 			ctx := cmd.Context()
+			repoNames, err := a.Config.RepoOrder()
+			if err != nil {
+				return err
+			}
+			buildNames, err := a.Config.BuildOrder()
+			if err != nil {
+				return err
+			}
 			pm := newPkgManager(a)
 			rm := &repo.Manager{Runner: a.Runner, Force: a.Force, FFOnly: true}
 			bm := &build.Manager{Runner: a.Runner, State: a.State, StatePath: a.StatePath, Force: a.Force}
 
-			_, _, err := a.Config.ResolvePackagesFor(hostForConfig(), string(a.Distro), a.Edition)
+			_, _, err = a.Config.ResolvePackagesFor(hostForConfig(), string(a.Distro), a.Edition)
 			if err != nil {
 				return err
 			}
@@ -78,7 +86,7 @@ func newUpdateCmd(a *App) *cobra.Command {
 				}
 				if !noRepos {
 					a.Runner.Step("repositories")
-					for _, name := range a.Config.RepoNames() {
+					for _, name := range repoNames {
 						cfg := a.Config.Repos[name]
 						a.UI.Infof("%s %s", a.UI.Dim("repo"), a.UI.Accent(name))
 						err := a.step(&c, func() error {
@@ -98,7 +106,7 @@ func newUpdateCmd(a *App) *cobra.Command {
 				}
 				if !noBuild {
 					a.Runner.Step("builds")
-					for _, name := range a.Config.BuildNames() {
+					for _, name := range buildNames {
 						cfg := a.Config.Build[name]
 						repoPath, err := build.RepoPath(cfg.Repo, a.Config.Repos)
 						if err != nil {
