@@ -59,7 +59,7 @@ func newStatusCmd(a *App) *cobra.Command {
 	var exitCode bool
 	cmd := &cobra.Command{
 		Use:   "status",
-		Short: "Show missing packages, repository state, and stale builds",
+		Short: "Show packages, installers, updaters, repositories, and builds",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			if err := a.loadConfig(); err != nil {
@@ -233,6 +233,14 @@ func (a *App) renderStatus(r statusReport) {
 			default:
 				u.Warnf("%-*s %s", width, it.Name, "missing")
 			}
+		}
+	}
+
+	if len(r.Updaters) > 0 {
+		u.Heading("updaters")
+		updaterWidth := keyWidth(r.Updaters)
+		for _, name := range r.Updaters {
+			u.Bulletf("%-*s %s", updaterWidth, name, u.Dim("configured"))
 		}
 	}
 

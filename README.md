@@ -31,7 +31,7 @@ dot install             Install missing native, AUR, and installer packages
 dot repos               Clone missing repos and fast-forward managed ones
 dot build [name...]     Build/install repos whose commit or build changed
 dot update              System update, packages, installers, updaters, repos, builds
-dot status              Show platform, packages, installers, and stale builds
+dot status              Show platform, packages, installers, updaters, and stale builds
 dot config check        Validate dot.toml cross-references
 dot doctor              Check dependencies, config, and deployed links
 dot completion          Generate or install shell completion

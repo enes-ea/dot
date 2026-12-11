@@ -259,6 +259,39 @@ hint = "install absent-tool"
 	}
 }
 
+func TestStatusListsUpdaters(t *testing.T) {
+	root, _ := setupTree(t)
+	bin := filepath.Join(root, "bin")
+	if err := os.MkdirAll(bin, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(bin, "pacman"), []byte("#!/bin/sh\nprintf 'git\\n'\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	cfg := `
+[packages]
+official = ["git"]
+
+[updaters.rustup]
+check = "rustup --version"
+run = "rustup update"
+
+[updaters.cargo]
+run = "cargo install-update -a"
+`
+	if err := os.WriteFile(filepath.Join(root, "dot.toml"), []byte(cfg), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out, err := runCLI(t, "status", "--root", root, "--distro", "arch", "--edition", "server", "--no-color")
+	if err != nil {
+		t.Fatalf("status: %v\n%s", err, out)
+	}
+	if !strings.Contains(out, "updaters") || !strings.Contains(out, "rustup") || !strings.Contains(out, "cargo") {
+		t.Fatalf("missing updater list:\n%s", out)
+	}
+}
+
 func TestStatusJSON(t *testing.T) {
 	root, _ := setupTree(t)
 	bin := filepath.Join(root, "bin")

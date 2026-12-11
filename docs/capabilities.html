@@ -80,7 +80,7 @@
       <tr><td><code>dot repos</code></td><td>Clones missing managed repositories, verifies remotes, refuses dirty trees unless forced, then fetches and fast-forwards. Honors <code>depends_on</code>.</td></tr>
       <tr><td><code>dot build [name...]</code></td><td>Builds and installs managed repositories only when the commit or build definition changed. Honors <code>depends_on</code> and per-build shells.</td></tr>
       <tr><td><code>dot update</code></td><td>Pipeline: system upgrade, AUR update, missing packages, installers, configured toolchain/tool updaters, repositories, builds, and vendor bootstrap. Every stage can be skipped.</td></tr>
-      <tr><td><code>dot status</code></td><td>Shows platform, missing packages, installer state, repository state, and stale builds. <code>--json</code> for scripts, <code>--exit-code</code> for drift checks.</td></tr>
+      <tr><td><code>dot status</code></td><td>Shows platform, packages, installers, configured updaters, repositories, and stale builds. <code>--json</code> for scripts, <code>--exit-code</code> for drift checks.</td></tr>
       <tr><td><code>dot config check</code></td><td>Validates unknown group references, missing fields, bad repo/build references, dependency cycles, and missing installer checks.</td></tr>
       <tr><td><code>dot doctor</code></td><td>Checks the platform, package manager, git, sudo/paru where relevant, config, and deployed links.</td></tr>
       <tr><td><code>dot completion</code></td><td>Prints or installs bash, zsh, fish, and PowerShell completion. PowerShell install also sources the script from the user profile.</td></tr>
