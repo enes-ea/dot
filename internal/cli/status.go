@@ -20,6 +20,7 @@ type statusReport struct {
 	Platform   string            `json:"platform"`
 	Packages   statusPackages    `json:"packages"`
 	Installers []statusInstaller `json:"installers,omitempty"`
+	Updaters   []string          `json:"updaters,omitempty"`
 	Repos      []statusRepo      `json:"repos,omitempty"`
 	Builds     []statusBuild     `json:"builds,omitempty"`
 	OK         bool              `json:"ok"`
@@ -122,6 +123,7 @@ func (a *App) buildStatus(ctx context.Context) (statusReport, error) {
 	if a.Edition != "" {
 		report.Platform += " · " + a.Edition
 	}
+	report.Updaters = a.Config.UpdaterNames()
 
 	for _, name := range a.Config.InstallerNames() {
 		item := statusInstaller{Name: name, State: "missing"}

@@ -107,16 +107,22 @@ func newDoctorCmd(a *App) *cobra.Command {
 						available, _ := um.Available(cmd.Context(), cfg)
 						if available {
 							ok("%s found", name)
-							continue
-						}
-						msg := name + ": missing"
-						if cfg.Hint != "" {
-							msg += " — " + cfg.Hint
-						}
-						if cfg.Required {
-							warn("%s", msg)
 						} else {
-							u.Warnf("%s", msg)
+							msg := name + ": missing"
+							if cfg.Hint != "" {
+								msg += " — " + cfg.Hint
+							}
+							if cfg.Required {
+								warn("%s", msg)
+							} else {
+								u.Warnf("%s", msg)
+							}
+						}
+						if a.Verbose {
+							if cfg.Check != "" {
+								u.Dimf("check: %s", cfg.Check)
+							}
+							u.Dimf("run: %s", cfg.Run)
 						}
 					}
 				}

@@ -454,11 +454,11 @@ Suggested atomic commits:
 
 Then:
 
-- [ ] Push `main`.
-- [ ] Confirm CI including Windows.
-- [ ] Tag the release.
-- [ ] Verify release assets and checksums.
-- [ ] Install the new binary.
-- [ ] Regenerate fish completion if the generated script changed.
-- [ ] Add updater entries to the live `.files/dot.toml`.
+- [x] Push `main`.
+- [x] Confirm CI including Windows.
+- [x] Tag the release.
+- [x] Verify release assets and checksums.
+- [x] Install the new binary.
+- [x] Regenerate fish completion if the generated script changed.
+- [x] Add updater entries to the live `.files/dot.toml`.
 - [ ] Remove legacy `links.json` after one verified release.
