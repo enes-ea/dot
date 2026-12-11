@@ -23,14 +23,14 @@ Done:
 
 Release and integration:
 
-- [ ] Push `main` and tag `v0.1.0`
+- [x] Push `main` and tag `v0.1.0`
 - [x] GitHub Actions workflow: test, vet, build
 - [x] Tagged release workflow for `linux/amd64` and `linux/arm64`
-- [ ] Confirm CI passes on GitHub
-- [ ] Publish the first release
-- [ ] Add a real `dot.toml` to `.files`
-- [ ] Replace `bin/dot` with the installed binary or a shim
-- [ ] Verify `dot doctor`, `dot status`, and `dot install --dry-run` on a real Arch install
+- [x] Verify CI passes on GitHub
+- [x] Publish the first release
+- [x] Add a real `dot.toml` to `.files`
+- [x] Replace `bin/dot` with the installed binary or a shim
+- [x] Verify `dot doctor`, `dot status`, and `dot install --dry-run` on a real Arch install
 - [ ] Verify on Ubuntu 24.04 desktop VM
 - [ ] Verify on Ubuntu 24.04 server VM
 
