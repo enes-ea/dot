@@ -44,9 +44,9 @@ func newBuildCmd(a *App) *cobra.Command {
 							return err
 						}
 						if res.Skipped {
-							fmt.Fprintf(a.Out, "build %s: up to date (%s)\n", name, shortSHA(res.Commit))
+							a.UI.OKf("build %s: up to date (%s)", name, shortSHA(res.Commit))
 						} else {
-							fmt.Fprintf(a.Out, "build %s: done (%s)\n", name, shortSHA(res.Commit))
+							a.UI.OKf("build %s: done (%s)", name, shortSHA(res.Commit))
 						}
 						return nil
 					})

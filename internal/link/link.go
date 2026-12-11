@@ -9,6 +9,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/enes-ea/dot/internal/ui"
 )
 
 // Entry is one links.json record.
@@ -29,6 +31,7 @@ type Options struct {
 	DryRun   bool
 	Backup   bool
 	Out      io.Writer
+	UI       *ui.UI
 	Hostname string
 	Profile  string
 }
@@ -68,6 +71,9 @@ func Deploy(opts Options) error {
 	if opts.Out == nil {
 		opts.Out = os.Stdout
 	}
+	if opts.UI == nil {
+		opts.UI = ui.New(opts.Out)
+	}
 	for _, e := range entries {
 		target := filepath.Join(opts.Root, e.Src)
 		if e.Glob != "" {
@@ -76,7 +82,7 @@ func Deploy(opts Options) error {
 				return fmt.Errorf("glob %q: %w", e.Glob, err)
 			}
 			if len(matches) == 0 {
-				fmt.Fprintf(opts.Out, "  warn: %s matched no paths (%s), skipping\n", e.Src, e.Glob)
+				opts.UI.Warnf("%s matched no paths (%s), skipping", e.Src, e.Glob)
 				continue
 			}
 			for _, profile := range matches {
@@ -126,13 +132,13 @@ func deployProfiles(opts Options) error {
 		}
 		dst := filepath.Join(opts.Root, app, "machine.local.conf")
 		if opts.DryRun {
-			fmt.Fprintf(opts.Out, "  would link profile: %s → %s\n", rel(opts.Root, src), dst)
+			opts.UI.Bulletf("would link profile: %s %s %s", rel(opts.Root, src), opts.UI.Arrow(), dst)
 			continue
 		}
 		if err := replaceLink(opts, src, dst); err != nil {
 			return err
 		}
-		fmt.Fprintf(opts.Out, "  %s → %s\n", rel(opts.Root, src), dst)
+		opts.UI.OKf("%s %s %s", rel(opts.Root, src), opts.UI.Arrow(), dst)
 	}
 	return nil
 }
@@ -142,7 +148,7 @@ func safeLink(opts Options, target, linkPath, label string) error {
 	if resolvedDir, err := filepath.EvalSymlinks(linkDir); err == nil {
 		resolved := filepath.Join(resolvedDir, filepath.Base(linkPath))
 		if resolved == target || strings.HasPrefix(resolved, target+string(filepath.Separator)) {
-			fmt.Fprintf(opts.Out, "  error: %s would create a recursive symlink (%s → %s), skipping\n", label, resolved, target)
+			opts.UI.Errf("%s would create a recursive symlink (%s → %s), skipping", label, resolved, target)
 			return nil
 		}
 	}
@@ -150,11 +156,11 @@ func safeLink(opts Options, target, linkPath, label string) error {
 		target = resolved
 	}
 	if existing, err := os.Readlink(linkPath); err == nil && existing == target {
-		fmt.Fprintf(opts.Out, "  %s (already linked)\n", label)
+		opts.UI.Infof("%s %s", opts.UI.Dim(label), opts.UI.Dim("(already linked)"))
 		return nil
 	}
 	if opts.DryRun {
-		fmt.Fprintf(opts.Out, "  would link: %s → %s\n", label, linkPath)
+		opts.UI.Bulletf("%s %s %s", label, opts.UI.Arrow(), opts.UI.Dim(linkPath))
 		return nil
 	}
 	if exists(linkPath) {
@@ -169,7 +175,7 @@ func safeLink(opts Options, target, linkPath, label string) error {
 			if err := os.Rename(linkPath, backup); err != nil {
 				return fmt.Errorf("backup %s: %w", linkPath, err)
 			}
-			fmt.Fprintf(opts.Out, "  %s (backed up to %s)\n", label, rel(opts.Home, backup))
+			opts.UI.Bulletf("%s %s", label, opts.UI.Dim("(backed up to "+rel(opts.Home, backup)+")"))
 		} else if err := os.RemoveAll(linkPath); err != nil {
 			return fmt.Errorf("remove %s: %w", linkPath, err)
 		}
@@ -180,13 +186,13 @@ func safeLink(opts Options, target, linkPath, label string) error {
 	if err := os.Symlink(target, linkPath); err != nil {
 		return fmt.Errorf("link %s: %w", linkPath, err)
 	}
-	fmt.Fprintf(opts.Out, "  %s → %s\n", label, linkPath)
+	opts.UI.OKf("%s %s %s", label, opts.UI.Arrow(), linkPath)
 	return nil
 }
 
 func replaceLink(opts Options, target, linkPath string) error {
 	if opts.DryRun {
-		fmt.Fprintf(opts.Out, "  would link profile: %s → %s\n", target, linkPath)
+		opts.UI.Bulletf("would link profile: %s %s %s", target, opts.UI.Arrow(), opts.UI.Dim(linkPath))
 		return nil
 	}
 	if err := os.RemoveAll(linkPath); err != nil {

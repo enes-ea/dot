@@ -1,8 +1,6 @@
 package cli
 
 import (
-	"fmt"
-
 	"github.com/enes-ea/dot/internal/repo"
 
 	"github.com/spf13/cobra"
@@ -23,7 +21,7 @@ func newReposCmd(a *App) *cobra.Command {
 			return a.withLock(func() error {
 				for _, name := range a.Config.RepoNames() {
 					cfg := a.Config.Repos[name]
-					fmt.Fprintf(a.Out, "repo %s\n", name)
+					a.UI.Infof("%s %s", a.UI.Dim("repo"), a.UI.Accent(name))
 					err := a.step(&c, func() error {
 						info, err := rm.Sync(ctx, name, cfg)
 						if err != nil {
@@ -31,11 +29,11 @@ func newReposCmd(a *App) *cobra.Command {
 						}
 						switch {
 						case info.Cloned:
-							fmt.Fprintf(a.Out, "  cloned → %s\n", info.Path)
+							a.UI.OKf("cloned %s %s", a.UI.Arrow(), info.Path)
 						case info.Updated:
-							fmt.Fprintf(a.Out, "  updated → %s\n", shortSHA(info.Commit))
+							a.UI.OKf("updated %s %s", a.UI.Arrow(), shortSHA(info.Commit))
 						case info.UpToDate:
-							fmt.Fprintf(a.Out, "  up to date → %s\n", shortSHA(info.Commit))
+							a.UI.Infof("up to date %s %s", a.UI.Arrow(), a.UI.Dim(shortSHA(info.Commit)))
 						}
 						return nil
 					})
@@ -55,4 +53,14 @@ func shortSHA(s string) string {
 		return s[:7]
 	}
 	return s
+}
+
+func keyWidth(names []string) int {
+	w := 0
+	for _, n := range names {
+		if len(n) > w {
+			w = len(n)
+		}
+	}
+	return w
 }

@@ -31,6 +31,7 @@ dot build [name...]     Build/install repos whose commit or build changed
 dot update              System update, packages, installers, repos, builds
 dot status              Show platform, packages, installers, and stale builds
 dot doctor              Check dependencies, config, and deployed links
+dot completion          Generate or install shell completion
 dot version             Print version information
 ```
 
@@ -62,9 +63,14 @@ Global flags:
 | `--keep-going` | Continue after failures and report at the end |
 | `--backup` | Move existing link targets into `.backups/` |
 | `--verbose` / `-v` | Print every executed command |
+| `--no-color` | Disable colors and text styling (also honors `NO_COLOR`) |
 
 Update flags: `--no-system`, `--no-aur`, `--no-packages`, `--no-installers`,
 `--no-repos`, `--no-build`, `--no-bootstrap`.
+
+Output is colorized and aligned on interactive terminals. Colors are dropped
+automatically when output is piped, and `--no-color` or `NO_COLOR=1` disables
+styling entirely.
 
 ## Platform detection
 
@@ -104,6 +110,27 @@ sha256sum --check --ignore-missing SHA256SUMS
 sudo install -Dm755 dot_linux_amd64 /usr/local/bin/dot
 dot version
 ```
+
+## Shell completion
+
+Install completion into the standard per-user directory:
+
+```bash
+dot completion install fish   # ~/.config/fish/completions/dot.fish
+dot completion install bash   # ~/.local/share/bash-completion/completions/dot
+dot completion install zsh    # ~/.local/share/zsh/site-functions/_dot
+dot completion install        # detect from $SHELL
+```
+
+Or print a script and place it yourself:
+
+```bash
+dot completion fish > ~/.config/fish/completions/dot.fish
+dot completion bash > /etc/bash_completion.d/dot
+```
+
+Fish picks up `~/.config/fish/completions/dot.fish` automatically on the next
+shell start.
 
 ## Manifest
 

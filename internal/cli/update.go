@@ -2,7 +2,6 @@ package cli
 
 import (
 	"context"
-	"fmt"
 	"os"
 
 	"github.com/enes-ea/dot/internal/build"
@@ -45,11 +44,11 @@ func newUpdateCmd(a *App) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			fmt.Fprintf(a.Out, "platform: %s", a.Distro)
+			platform := string(a.Distro)
 			if a.Edition != "" {
-				fmt.Fprintf(a.Out, " (%s)", a.Edition)
+				platform += " · " + a.Edition
 			}
-			fmt.Fprintln(a.Out)
+			a.UI.Printf("%s  %s\n", a.UI.Dim("platform"), a.UI.Accent(platform))
 
 			var c collect
 			return a.withLock(func() error {
@@ -81,14 +80,14 @@ func newUpdateCmd(a *App) *cobra.Command {
 					a.Runner.Step("repositories")
 					for _, name := range a.Config.RepoNames() {
 						cfg := a.Config.Repos[name]
-						fmt.Fprintf(a.Out, "repo %s\n", name)
+						a.UI.Infof("%s %s", a.UI.Dim("repo"), a.UI.Accent(name))
 						err := a.step(&c, func() error {
 							info, err := rm.Sync(ctx, name, cfg)
 							if err != nil {
 								return err
 							}
 							if info.Updated {
-								fmt.Fprintf(a.Out, "  updated → %s\n", shortSHA(info.Commit))
+								a.UI.OKf("updated %s %s", a.UI.Arrow(), shortSHA(info.Commit))
 							}
 							return nil
 						})
@@ -114,9 +113,9 @@ func newUpdateCmd(a *App) *cobra.Command {
 								return err
 							}
 							if res.Skipped {
-								fmt.Fprintf(a.Out, "build %s: up to date\n", name)
+								a.UI.OKf("build %s: up to date", name)
 							} else {
-								fmt.Fprintf(a.Out, "build %s: done\n", name)
+								a.UI.OKf("build %s: done", name)
 							}
 							return nil
 						})
@@ -156,7 +155,7 @@ func (a *App) runBootstrap(ctx context.Context) error {
 		return err
 	}
 	if _, err := os.Stat(expanded); err != nil {
-		fmt.Fprintf(a.Out, "  %s not found, skipping\n", expanded)
+		a.UI.Warnf("%s not found, skipping", expanded)
 		return nil
 	}
 	return a.Runner.Command(ctx, expanded)

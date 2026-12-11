@@ -3,6 +3,7 @@ package cli
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"github.com/enes-ea/dot/internal/config"
 	"github.com/enes-ea/dot/internal/installer"
@@ -66,6 +67,9 @@ func newInstallCmd(a *App) *cobra.Command {
 	}
 	cmd.Flags().StringSliceVar(&groups, "group", nil, "add package group(s) to the normal install set")
 	cmd.Flags().StringSliceVar(&only, "only", nil, "install only these package group(s)")
+	groupsCompletion := cobra.FixedCompletions([]string{"deps", "tools", "dev", "desktop", "server"}, cobra.ShellCompDirectiveNoFileComp)
+	_ = cmd.RegisterFlagCompletionFunc("group", groupsCompletion)
+	_ = cmd.RegisterFlagCompletionFunc("only", groupsCompletion)
 	return cmd
 }
 
@@ -94,14 +98,14 @@ func (a *App) installPackages(ctx context.Context, official, aur []string) error
 	missingOfficial := pkgmgr.Missing(installed, official)
 	missingAUR := pkgmgr.Missing(installed, aur)
 	if len(missingOfficial) == 0 && len(missingAUR) == 0 {
-		fmt.Fprintf(a.Out, "  packages up to date (%s)\n", a.Distro)
+		a.UI.OKf("packages up to date (%s)", a.Distro)
 		return nil
 	}
 	if len(missingOfficial) > 0 {
-		fmt.Fprintf(a.Out, "  missing %s: %v\n", pm.NativeName(), missingOfficial)
+		a.UI.Warnf("missing %s: %s", pm.NativeName(), strings.Join(missingOfficial, ", "))
 	}
 	if len(missingAUR) > 0 {
-		fmt.Fprintf(a.Out, "  missing aur: %v\n", missingAUR)
+		a.UI.Warnf("missing aur: %s", strings.Join(missingAUR, ", "))
 	}
 	if err := pm.Install(ctx, missingOfficial); err != nil {
 		return err
@@ -124,11 +128,11 @@ func (a *App) runInstallers(ctx context.Context) error {
 				return err
 			}
 			if res.Installed {
-				fmt.Fprintf(a.Out, "  installer %s: already installed\n", name)
+				a.UI.Infof("installer %s %s", name, a.UI.Dim("(already installed)"))
 			} else if a.DryRun {
-				fmt.Fprintf(a.Out, "  installer %s: would run\n", name)
+				a.UI.Bulletf("installer %s: would run", name)
 			} else {
-				fmt.Fprintf(a.Out, "  installer %s: done\n", name)
+				a.UI.OKf("installer %s: done", name)
 			}
 			return nil
 		})

@@ -17,6 +17,8 @@ Done:
 - [x] Package groups: `deps`, `tools`, `dev`, `desktop`, `server`
 - [x] `dot install --only <group>`
 - [x] Declarative third-party installers
+- [x] Colored, aligned terminal output with `--no-color`
+- [x] Shell completion command with fish install helper
 - [x] Snap intentionally not supported
 
 ## Next
@@ -49,7 +51,6 @@ Release and integration:
 
 - [ ] Separate Ubuntu config branch/profile for `.files`
 - [ ] Optional package manifests per project or role
-- [ ] Shell completion install helper
 - [ ] Document a full fresh-machine bootstrap walkthrough
 
 ## Non-goals

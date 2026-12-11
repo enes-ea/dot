@@ -10,6 +10,8 @@ import (
 	"os/exec"
 	"sort"
 	"strings"
+
+	"github.com/enes-ea/dot/internal/ui"
 )
 
 // Runner runs external commands. Output is streamed to Out while optionally
@@ -20,6 +22,7 @@ type Runner struct {
 	Out     io.Writer
 	Log     io.Writer
 	Stdin   io.Reader
+	UI      *ui.UI
 }
 
 // New returns a runner writing to out.
@@ -32,9 +35,16 @@ func (r *Runner) Printf(format string, args ...any) {
 	fmt.Fprintf(r.Out, format, args...)
 }
 
+func (r *Runner) ui() *ui.UI {
+	if r.UI == nil {
+		r.UI = ui.New(r.Out)
+	}
+	return r.UI
+}
+
 // Step prints a section header.
 func (r *Runner) Step(format string, args ...any) {
-	fmt.Fprintf(r.Out, "\n"+format+"\n", args...)
+	r.ui().Heading(fmt.Sprintf(format, args...))
 }
 
 // Command runs name with args in the current directory.
@@ -45,11 +55,11 @@ func (r *Runner) Command(ctx context.Context, name string, args ...string) error
 // Run executes a command. dir and env may be empty/nil.
 func (r *Runner) Run(ctx context.Context, dir string, env []string, name string, args ...string) error {
 	if r.DryRun {
-		r.Printf("  would run: %s\n", ShellQuote(append([]string{name}, args...)...))
+		r.ui().Bulletf("would run: %s", ShellQuote(append([]string{name}, args...)...))
 		return nil
 	}
 	if r.Verbose {
-		r.Printf("  + %s\n", ShellQuote(append([]string{name}, args...)...))
+		r.ui().Dimf("+ %s", ShellQuote(append([]string{name}, args...)...))
 	}
 
 	cmd := exec.CommandContext(ctx, name, args...)

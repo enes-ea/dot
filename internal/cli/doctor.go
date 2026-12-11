@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -19,22 +18,23 @@ func newDoctorCmd(a *App) *cobra.Command {
 		Short: "Check dependencies, config, and deployed links",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
+			u := a.UI
 			problems := 0
-			ok := func(format string, args ...any) { fmt.Fprintf(a.Out, "  ok: "+format+"\n", args...) }
+			ok := func(format string, args ...any) { u.OKf(format, args...) }
 			warn := func(format string, args ...any) {
 				problems++
-				fmt.Fprintf(a.Out, "  warn: "+format+"\n", args...)
+				u.Warnf(format, args...)
 			}
 
-			fmt.Fprintln(a.Out, "environment")
+			u.Println(u.Section("environment"))
 			if err := a.resolvePlatform(); err != nil {
 				warn("%v", err)
 			} else {
-				fmt.Fprintf(a.Out, "  distro: %s", a.Distro)
+				platform := string(a.Distro)
 				if a.Edition != "" {
-					fmt.Fprintf(a.Out, " (%s)", a.Edition)
+					platform += " · " + a.Edition
 				}
-				fmt.Fprintln(a.Out)
+				u.Infof("distro: %s", u.Accent(platform))
 			}
 
 			native := "pacman"
@@ -66,7 +66,7 @@ func newDoctorCmd(a *App) *cobra.Command {
 				ok("dotfiles root: %s", a.Root)
 			}
 
-			fmt.Fprintln(a.Out, "config")
+			u.Heading("config")
 			if err := a.loadConfig(); err != nil {
 				warn("%v", err)
 			} else {
@@ -93,7 +93,7 @@ func newDoctorCmd(a *App) *cobra.Command {
 				}
 			}
 
-			fmt.Fprintln(a.Out, "links")
+			u.Heading("links")
 			entries, err := link.Load(a.LinksPath)
 			if err != nil {
 				warn("%v", err)
@@ -123,7 +123,8 @@ func newDoctorCmd(a *App) *cobra.Command {
 			}
 
 			if problems == 0 {
-				fmt.Fprintln(a.Out, "all checks passed")
+				u.Printf("\n")
+				u.Success("✓ all checks passed")
 			}
 			return nil
 		},

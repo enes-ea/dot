@@ -2,16 +2,16 @@ package main
 
 import (
 	"errors"
-	"fmt"
 	"os"
 
 	"github.com/enes-ea/dot/internal/cli"
+	"github.com/enes-ea/dot/internal/ui"
 )
 
 func main() {
 	if err := cli.Execute(); err != nil {
 		if !errors.Is(err, cli.ErrInterrupted) {
-			fmt.Fprintf(os.Stderr, "dot: %v\n", err)
+			ui.New(os.Stderr).Errorf("dot: %v", err)
 		}
 		os.Exit(1)
 	}

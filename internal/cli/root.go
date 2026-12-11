@@ -19,6 +19,7 @@ import (
 	"github.com/enes-ea/dot/internal/runner"
 	"github.com/enes-ea/dot/internal/state"
 	"github.com/enes-ea/dot/internal/system"
+	"github.com/enes-ea/dot/internal/ui"
 	"github.com/enes-ea/dot/internal/version"
 
 	"github.com/spf13/cobra"
@@ -40,6 +41,7 @@ type App struct {
 	Verbose   bool
 	KeepGoing bool
 	Backup    bool
+	NoColor   bool
 
 	DistroFlag  string
 	EditionFlag string
@@ -47,6 +49,7 @@ type App struct {
 	Edition     string
 
 	Out      io.Writer
+	UI       *ui.UI
 	Runner   *runner.Runner
 	Config   *config.Config
 	State    *state.File
@@ -95,8 +98,12 @@ func newRoot(a *App) *cobra.Command {
 	pf.BoolVarP(&a.Verbose, "verbose", "v", false, "print every command")
 	pf.BoolVar(&a.KeepGoing, "keep-going", false, "continue after a failure and report at the end")
 	pf.BoolVar(&a.Backup, "backup", false, "move existing link targets into .backups/")
+	pf.BoolVar(&a.NoColor, "no-color", false, "disable colored output")
 	pf.StringVar(&a.DistroFlag, "distro", "", "override distro detection (arch, ubuntu)")
 	pf.StringVar(&a.EditionFlag, "edition", "", "override edition detection (desktop, server)")
+
+	_ = root.RegisterFlagCompletionFunc("distro", cobra.FixedCompletions([]string{"arch", "ubuntu"}, cobra.ShellCompDirectiveNoFileComp))
+	_ = root.RegisterFlagCompletionFunc("edition", cobra.FixedCompletions([]string{"desktop", "server"}, cobra.ShellCompDirectiveNoFileComp))
 
 	root.AddCommand(
 		newLinkCmd(a),
@@ -106,8 +113,10 @@ func newRoot(a *App) *cobra.Command {
 		newUpdateCmd(a),
 		newStatusCmd(a),
 		newDoctorCmd(a),
-		newVersionCmd(),
+		newVersionCmd(a),
 	)
+	root.CompletionOptions.DisableDefaultCmd = true
+	root.AddCommand(newCompletionCmd(root, a))
 	return root
 }
 
@@ -138,10 +147,12 @@ func (a *App) setup(cmd *cobra.Command) error {
 	}
 
 	a.Out = cmd.OutOrStdout()
+	a.UI = ui.New(a.Out, ui.NoColor(a.NoColor))
 	a.Runner = &runner.Runner{
 		DryRun:  a.DryRun,
 		Verbose: a.Verbose,
 		Out:     a.Out,
+		UI:      a.UI,
 		Stdin:   cmd.InOrStdin(),
 	}
 	a.openLog()
@@ -241,6 +252,7 @@ func (a *App) runLink(ctx context.Context) error {
 			DryRun:   a.DryRun,
 			Backup:   a.Backup,
 			Out:      a.Out,
+			UI:       a.UI,
 			Hostname: hostname(),
 			Profile:  os.Getenv("DOT_PROFILE"),
 		})
@@ -311,20 +323,23 @@ func (a *App) step(c *collect, fn func() error) error {
 		return nil
 	}
 	c.add(err)
-	fmt.Fprintf(a.Out, "  error: %v\n", err)
+	a.UI.Errf("%v", err)
 	if !a.KeepGoing {
 		return err
 	}
 	return nil
 }
 
-func newVersionCmd() *cobra.Command {
+func newVersionCmd(a *App) *cobra.Command {
 	return &cobra.Command{
 		Use:   "version",
 		Short: "Print version information",
 		Args:  cobra.NoArgs,
-		RunE: func(cmd *cobra.Command, _ []string) error {
-			fmt.Fprintf(cmd.OutOrStdout(), "dot %s (%s, %s)\n", version.Version, version.Commit, version.Date)
+		RunE: func(_ *cobra.Command, _ []string) error {
+			a.UI.Printf("%s %s %s\n",
+				a.UI.Title("dot"),
+				a.UI.Accent(version.Version),
+				a.UI.Dim(fmt.Sprintf("(%s, %s)", version.Commit, version.Date)))
 			return nil
 		},
 	}
