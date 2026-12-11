@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>dot — dotfiles, packages, and builds</title>
+<style>
+  :root {
+    --bg: #1e1e2e;
+    --panel: #181825;
+    --text: #cdd6f4;
+    --muted: #a6adc8;
+    --line: #313244;
+    --pink: #f5bde6;
+    --blue: #8aadf4;
+    --green: #a6da95;
+    --purple: #c6a0f6;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 16px/1.6 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  main { max-width: 860px; margin: 0 auto; padding: 64px 24px 96px; }
+  h1 { margin: 0; font-size: 2.6rem; color: var(--pink); }
+  h2 { margin: 48px 0 14px; font-size: 1.15rem; color: var(--blue); }
+  p { color: var(--muted); margin: 10px 0; }
+  a { color: var(--blue); }
+  code {
+    font-family: ui-monospace, SFMono-Regular, "JetBrains Mono", monospace;
+    font-size: .9em;
+    color: var(--purple);
+    background: var(--panel);
+    padding: 2px 6px;
+    border-radius: 5px;
+  }
+  .tagline { font-size: 1.1rem; max-width: 620px; }
+  .badges { margin-top: 18px; }
+  .badge {
+    display: inline-block;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 3px 11px;
+    margin: 0 6px 6px 0;
+    font-size: .8rem;
+    color: var(--muted);
+  }
+  .features {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 12px;
+  }
+  .feature {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 16px 18px;
+  }
+  .feature h3 { margin: 0 0 6px; font-size: .98rem; color: var(--purple); }
+  .feature p { margin: 0; font-size: .92rem; }
+  .steps { counter-reset: step; }
+  .steps li {
+    list-style: none;
+    position: relative;
+    margin: 14px 0;
+    padding-left: 42px;
+    color: var(--muted);
+  }
+  .steps li::before {
+    counter-increment: step;
+    content: counter(step);
+    position: absolute;
+    left: 0;
+    top: 1px;
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    border: 1px solid var(--line);
+    color: var(--green);
+    text-align: center;
+    font-size: .85rem;
+    line-height: 24px;
+  }
+  pre {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 16px 18px;
+    overflow-x: auto;
+    color: var(--text);
+    font-size: .9rem;
+    line-height: 1.5;
+  }
+  pre code { background: none; padding: 0; color: inherit; }
+  footer {
+    margin-top: 56px;
+    padding-top: 20px;
+    border-top: 1px solid var(--line);
+    color: var(--muted);
+    font-size: .85rem;
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>dot</h1>
+  <p class="tagline">
+    One small tool to set up and maintain a machine: link dotfiles, install
+    packages, clone repositories, and rebuild what changed.
+  </p>
+
+  <div class="badges">
+    <span class="badge">Arch Linux</span>
+    <span class="badge">Ubuntu</span>
+    <span class="badge">Windows</span>
+    <span class="badge">Go</span>
+    <span class="badge">Single binary</span>
+  </div>
+
+  <h2>Features</h2>
+  <div class="features">
+    <div class="feature">
+      <h3>Dotfiles</h3>
+      <p>Link configs from one manifest, with host profiles and safe pruning.</p>
+    </div>
+    <div class="feature">
+      <h3>Packages</h3>
+      <p>Install only what is missing via pacman, apt, or Scoop.</p>
+    </div>
+    <div class="feature">
+      <h3>Repositories</h3>
+      <p>Clone and fast-forward managed Git repos in dependency order.</p>
+    </div>
+    <div class="feature">
+      <h3>Builds</h3>
+      <p>Rebuild only when the commit or build definition changes.</p>
+    </div>
+    <div class="feature">
+      <h3>Installers</h3>
+      <p>Run third-party installers only when their check fails.</p>
+    </div>
+    <div class="feature">
+      <h3>Status</h3>
+      <p>See drift at a glance, or use JSON and exit codes in scripts.</p>
+    </div>
+  </div>
+
+  <h2>How it works</h2>
+  <ol class="steps">
+    <li>Describe packages, repos, builds, and installers in <code>dot.toml</code>.</li>
+    <li>Describe links in <code>links.json</code>.</li>
+    <li>Run <code>dot</code> to bring the machine to that state.</li>
+  </ol>
+
+  <pre><code># install missing packages and link configs
+dot install
+dot link
+
+# update everything
+dot update
+
+# check for drift
+dot status --exit-code
+
+# validate the manifest
+dot config check</code></pre>
+
+  <h2>Safety</h2>
+  <p>
+    Every command supports <code>--dry-run</code>. Dirty repositories are left
+    alone unless forced, stale links are only removed by <code>dot prune</code>,
+    and a run lock prevents overlapping changes.
+  </p>
+
+  <footer>
+    <a href="https://github.com/enes-ea/dot">github.com/enes-ea/dot</a>
+  </footer>
+</main>
+</body>
+</html>

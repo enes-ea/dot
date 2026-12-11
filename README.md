@@ -330,6 +330,7 @@ of configs while sharing this bootstrap tool.
 ## Documentation
 
 - [Packages and groups](docs/packages.md)
+- [Simple overview](docs/index.html)
 - [Capabilities overview](docs/capabilities.html)
 - [Roadmap and TODO](docs/roadmap.md)
 
