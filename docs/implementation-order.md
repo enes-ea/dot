@@ -259,7 +259,7 @@ dot doctor
 ```
 
 - [x] Compare deployed links before and after.
-- [ ] Remove `links.json` only after verification.
+- [x] Remove `links.json` only after verification.
 - [x] Commit the `.files` migration separately from the `dot` code.
 
 ---
@@ -348,10 +348,10 @@ Tasks:
 - [x] Add an `updaters` section to `doctor`.
 - [x] Show available and missing updaters.
 - [x] Show `hint` when missing.
-- [ ] Show check/run commands with `--verbose`.
+- [x] Show check/run commands with `--verbose`.
 - [x] Mark required missing updaters as problems.
 - [x] Never execute `run` from `doctor`.
-- [ ] Optionally include configured updater names in `status --json`.
+- [x] Optionally include configured updater names in `status --json`.
 - [x] Do not execute updater checks in normal `status`.
 
 Tests:
@@ -461,4 +461,4 @@ Then:
 - [x] Install the new binary.
 - [x] Regenerate fish completion if the generated script changed.
 - [x] Add updater entries to the live `.files/dot.toml`.
-- [ ] Remove legacy `links.json` after one verified release.
+- [x] Remove legacy `links.json` after one verified release.
