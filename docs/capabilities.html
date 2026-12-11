@@ -74,12 +74,12 @@
   <table>
     <thead><tr><th>Command</th><th>What it does</th></tr></thead>
     <tbody>
-      <tr><td><code>dot</code> / <code>dot link</code></td><td>Links <code>links.json</code> entries and host profiles into the config directory and <code>$HOME</code>. Supports globs, <code>--backup</code>, and <code>--link-mode auto|symlink|copy</code>.</td></tr>
+      <tr><td><code>dot</code> / <code>dot link</code></td><td>Links TOML <code>[[links]]</code> entries and host profiles into the config directory and <code>$HOME</code>. Supports <code>*</code> wildcards, legacy <code>links.json</code>, <code>--backup</code>, and <code>--link-mode auto|symlink|copy</code>.</td></tr>
       <tr><td><code>dot prune</code></td><td>Removes previously deployed links that are no longer in the manifest. Only touches recorded symlinks that point inside the dotfiles root.</td></tr>
       <tr><td><code>dot install</code></td><td>Installs missing packages. Uses <code>pacman</code>/<code>paru</code> on Arch, <code>apt</code> on Ubuntu, and <code>scoop</code> on Windows. Supports <code>--only</code>, <code>--group</code>, <code>--yes</code>, and <code>--dry-run</code>.</td></tr>
       <tr><td><code>dot repos</code></td><td>Clones missing managed repositories, verifies remotes, refuses dirty trees unless forced, then fetches and fast-forwards. Honors <code>depends_on</code>.</td></tr>
       <tr><td><code>dot build [name...]</code></td><td>Builds and installs managed repositories only when the commit or build definition changed. Honors <code>depends_on</code> and per-build shells.</td></tr>
-      <tr><td><code>dot update</code></td><td>Pipeline: system upgrade, AUR update, missing packages, installers, repositories, builds, and vendor bootstrap. Every stage can be skipped.</td></tr>
+      <tr><td><code>dot update</code></td><td>Pipeline: system upgrade, AUR update, missing packages, installers, configured toolchain/tool updaters, repositories, builds, and vendor bootstrap. Every stage can be skipped.</td></tr>
       <tr><td><code>dot status</code></td><td>Shows platform, missing packages, installer state, repository state, and stale builds. <code>--json</code> for scripts, <code>--exit-code</code> for drift checks.</td></tr>
       <tr><td><code>dot config check</code></td><td>Validates unknown group references, missing fields, bad repo/build references, dependency cycles, and missing installer checks.</td></tr>
       <tr><td><code>dot doctor</code></td><td>Checks the platform, package manager, git, sudo/paru where relevant, config, and deployed links.</td></tr>
@@ -134,7 +134,9 @@
     <div class="card">
       <h3>Links</h3>
       <ul>
-        <li><code>links.json</code> plus host profiles</li>
+        <li>TOML <code>[[links]]</code> plus host profiles</li>
+        <li>Legacy <code>links.json</code> fallback</li>
+        <li><code>*</code> wildcards with destination capture</li>
         <li>Directory and file targets, globs</li>
         <li>Recursive-symlink guard</li>
         <li>Inventory-based pruning</li>
@@ -147,6 +149,15 @@
         <li>Runs only when the check fails</li>
         <li>Per-installer shell</li>
         <li>Reconciled by install and update</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>Updaters</h3>
+      <ul>
+        <li>Declarative <code>check</code> and <code>run</code></li>
+        <li>rustup, Cargo, Go, npm, pipx, and more</li>
+        <li>Missing tools warn and skip</li>
+        <li>Paired with installers for auto-install</li>
       </ul>
     </div>
     <div class="card">

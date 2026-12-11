@@ -45,6 +45,32 @@ check = "Get-Command rg"
 run = "scoop install ripgrep"
 shell = "powershell"
 
+[updaters.rustup]
+check = "rustup --version"
+run = "rustup update"
+hint = "install rustup: https://rustup.rs"
+
+[updaters.cargo]
+check = "command -v cargo-install-update"
+run = "cargo install-update -a"
+hint = "install cargo-update: dot install"
+
+[updaters.go]
+check = "command -v gup"
+run = "gup update"
+hint = "install gup: dot install"
+
+[[links]]
+type = "file"
+src = "powershell/profile.ps1"
+dst = "Microsoft.PowerShell_profile.ps1"
+root = "home"
+
+[[links]]
+type = "dir"
+src = "nvim"
+dst = "nvim"
+
 [update]
 system = true
 aur = false

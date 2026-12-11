@@ -6,8 +6,9 @@ A short, practical list. Check items off as they land.
 
 Done:
 
-- [x] `dot link` with `links.json` and host profiles
-- [x] `dot prune` for links no longer in `links.json`
+- [x] `dot link` with TOML `[[links]]`, legacy `links.json`, and host profiles
+- [x] TOML links embedded in `dot.toml` with `*` wildcards
+- [x] `dot prune` for links no longer in the manifest
 - [x] Link modes: `auto`, `symlink`, `copy`; Windows junctions/hardlinks
 - [x] Arch packages via pacman + paru (AUR)
 - [x] Ubuntu 24.04+ packages via apt
@@ -24,6 +25,7 @@ Done:
 - [x] Package groups: `deps`, `tools`, `dev`, `desktop`, `server`
 - [x] `dot install --only <group>`
 - [x] Declarative third-party installers
+- [x] Declarative toolchain and tool updaters
 - [x] Colored, aligned terminal output with `--no-color`
 - [x] Shell completion command with fish and PowerShell install helpers
 - [x] Repo/build `depends_on` ordering with cycle detection
@@ -61,7 +63,8 @@ Release and integration:
 ## Later
 
 - [ ] Separate Ubuntu config branch/profile for `.files`
-- [ ] Windows-specific `links.windows.json` manifest selection
+- [ ] Remove legacy `links.json` support after migration
+- [ ] Windows-specific link manifest selection
 - [ ] Optional package manifests per project or role
 - [ ] Document a full fresh-machine bootstrap walkthrough
 

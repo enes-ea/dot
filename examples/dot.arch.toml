@@ -64,6 +64,37 @@ depends_on = ["mango"]
 cmd = "make"
 install = "sudo make install"
 
+[updaters.rustup]
+check = "rustup --version"
+run = "rustup update"
+hint = "install rustup: https://rustup.rs"
+
+[updaters.cargo]
+check = "command -v cargo-install-update"
+run = "cargo install-update -a"
+hint = "install cargo-update: dot install"
+
+[updaters.go]
+check = "command -v gup"
+run = "gup update"
+hint = "install gup: dot install"
+
+[[links]]
+type = "dir"
+src = "fish"
+dst = "fish"
+
+[[links]]
+type = "dir"
+src = "nvim"
+dst = "nvim"
+
+[[links]]
+type = "file"
+src = "npmrc"
+dst = ".npmrc"
+root = "home"
+
 [update]
 system = true
 aur = true

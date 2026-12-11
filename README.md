@@ -25,12 +25,12 @@ This is a rewrite of the Bash `bin/dot` / `bin/dot-bootstrap` scripts in the
 
 ```text
 dot                     Link configs (same as `dot link`)
-dot link                Link links.json entries and host profiles
-dot prune               Remove deployed links no longer in links.json
+dot link                Link dot.toml [[links]] entries and host profiles
+dot prune               Remove deployed links no longer in the manifest
 dot install             Install missing native, AUR, and installer packages
 dot repos               Clone missing repos and fast-forward managed ones
 dot build [name...]     Build/install repos whose commit or build changed
-dot update              System update, packages, installers, repos, builds
+dot update              System update, packages, installers, updaters, repos, builds
 dot status              Show platform, packages, installers, and stale builds
 dot config check        Validate dot.toml cross-references
 dot doctor              Check dependencies, config, and deployed links
@@ -63,7 +63,7 @@ Global flags:
 |------|---------|
 | `--root` | Dotfiles root (default `$DOTFILES_DIR` or `~/.files`) |
 | `--config` | Manifest path (default `<root>/dot.toml`) |
-| `--links` | Link manifest (default `<root>/links.json`) |
+| `--links` | Legacy link manifest (default `<root>/links.json`) |
 | `--distro` | Override detection (`arch`, `ubuntu`, `windows`) |
 | `--edition` | Override detection (`desktop`, `server`) |
 | `--link-mode` | Link strategy: `auto`, `symlink`, or `copy` |
@@ -76,7 +76,7 @@ Global flags:
 | `--no-color` | Disable colors and text styling (also honors `NO_COLOR`) |
 
 Update flags: `--no-system`, `--no-aur`, `--no-packages`, `--no-installers`,
-`--no-repos`, `--no-build`, `--no-bootstrap`.
+`--no-updaters`, `--no-repos`, `--no-build`, `--no-bootstrap`.
 
 Output is colorized and aligned on interactive terminals. Colors are dropped
 automatically when output is piped, and `--no-color` or `NO_COLOR=1` disables
@@ -230,6 +230,27 @@ cmd = "make"
 install = "sudo make install"
 shell = "sh"
 
+[updaters.rustup]
+check = "rustup --version"
+run = "rustup update"
+hint = "install rustup: https://rustup.rs"
+
+[[links]]
+type = "dir"
+src = "fish"
+dst = "fish"
+
+[[links]]
+type = "file"
+src = "npmrc"
+dst = ".npmrc"
+root = "home"
+
+[[links]]
+type = "file"
+src = "themes/*"
+dst = "themes/*"
+
 [update]
 system = true
 aur = true
@@ -250,17 +271,22 @@ Notes:
 - Installers and builds accept `shell = "sh" | "bash" | "zsh" | "powershell" |
   "pwsh" | "cmd"`. The platform default is `sh` on Linux and PowerShell on
   Windows.
+- Links live in `dot.toml` as `[[links]]`; legacy `links.json` is still read.
+- `src` and `dst` support `*`. A `*` in `dst` is replaced by the matching
+  segment from `src`, so `themes/*` → `themes/*` preserves filenames.
+- `type` is `file`, `dir`, or `auto`. It is checked after wildcard expansion.
 
 ### Paths and settings
 
 ```toml
 [settings]
-links     = "~/.files/links.json"    # optional
+links     = "~/.files/links.toml"    # optional external link manifest
 state_dir = "~/.files/.dot"          # optional
 bootstrap = "~/.files/bin/dot-bootstrap"
 ```
 
-Defaults are `<root>/links.json`, `<root>/.dot`, and
+Links are read from `dot.toml` first, then `[settings] links`, then the legacy
+`<root>/links.json`. Defaults are `<root>/.dot` and
 `<root>/bin/dot-bootstrap`.
 
 ## Update pipeline
@@ -272,9 +298,10 @@ Defaults are `<root>/links.json`, `<root>/.dot`, and
 2. AUR upgrade with `paru -Sua` on Arch.
 3. Install missing declared packages.
 4. Reconcile third-party installers whose check fails.
-5. Clone/fetch/fast-forward managed repositories in `depends_on` order.
-6. Rebuild repositories whose commit or build definition changed.
-7. Run the vendor bootstrap script.
+5. Run configured toolchain and tool updaters.
+6. Clone/fetch/fast-forward managed repositories in `depends_on` order.
+7. Rebuild repositories whose commit or build definition changed.
+8. Run the vendor bootstrap script.
 
 Use the `--no-*` flags or the `[update]` section to skip stages.
 
@@ -297,6 +324,43 @@ run = "curl -fsSL https://tailscale.com/install.sh | sh"
 
 `dot install` runs it only when the check fails. The check must be read-only.
 Use `--force` to rerun. See [docs/packages.md](docs/packages.md).
+
+## Updaters
+
+Language toolchains and globally installed tools use declarative updaters:
+
+```toml
+[updaters.rustup]
+check = "rustup --version"
+run = "rustup update"
+hint = "install rustup: https://rustup.rs"
+
+[updaters.cargo]
+check = "command -v cargo-install-update"
+run = "cargo install-update -a"
+hint = "install cargo-update: dot install"
+
+[updaters.go]
+check = "command -v gup"
+run = "gup update"
+hint = "install gup: dot install"
+```
+
+- `check` is a side-effect-free availability test. If it fails, the updater is
+  skipped with a warning.
+- `hint` is shown only when the tool is missing. It is never executed.
+- `required = true` turns a missing tool into an error.
+- `shell` selects the interpreter.
+- Pair an updater with an installer so `dot update` installs the missing tool
+  before running it.
+
+```toml
+[installers.gup]
+check = "command -v gup"
+run = "go install github.com/nao1215/gup@latest"
+```
+
+Use `--no-updaters` to skip the stage.
 
 ## State and logs
 

@@ -157,6 +157,84 @@ shell = "sh"
 
 `dot config check` reports unknown dependencies and cycles.
 
+## Links
+
+Links are declared directly in `dot.toml`:
+
+```toml
+[[links]]
+type = "dir"
+src = "fish"
+dst = "fish"
+
+[[links]]
+type = "file"
+src = "npmrc"
+dst = ".npmrc"
+root = "home"
+```
+
+- `type` is `file`, `dir`, or `auto`
+- `root` is omitted for the config directory or set to `home`
+- `glob` is supported for profile-style links
+- legacy `links.json` is still read
+
+Wildcards are supported:
+
+```toml
+[[links]]
+type = "file"
+src = "themes/*"
+dst = "themes/*"
+```
+
+`themes/nord.toml` links to `themes/nord.toml` under the config directory. A
+`*` in `dst` is replaced by the matching `src` segment. If `dst` has no `*`
+and multiple files match, `dst` is treated as a directory.
+
+A standalone `links.toml` can be selected with:
+
+```toml
+[settings]
+links = "links.toml"
+```
+
+Precedence: embedded `[[links]]`, then `[settings] links`, then legacy
+`links.json`.
+
+## Updaters
+
+Updaters run after installers in `dot update`:
+
+```toml
+[updaters.rustup]
+check = "rustup --version"
+run = "rustup update"
+hint = "install rustup: https://rustup.rs"
+
+[updaters.cargo]
+check = "command -v cargo-install-update"
+run = "cargo install-update -a"
+hint = "install cargo-update: dot install"
+
+[updaters.go]
+check = "command -v gup"
+run = "gup update"
+hint = "install gup: dot install"
+```
+
+Missing tools are skipped with a warning. `required = true` makes a missing
+tool fatal. `hint` is plain text and is never executed. Pair an updater with an
+installer so the tool is installed before it is updated:
+
+```toml
+[installers.gup]
+check = "command -v gup"
+run = "go install github.com/nao1215/gup@latest"
+```
+
+Use `dot update --no-updaters` to skip the stage.
+
 ## Windows packages
 
 Windows uses [Scoop](https://scoop.sh). Package names are Scoop manifests, not
